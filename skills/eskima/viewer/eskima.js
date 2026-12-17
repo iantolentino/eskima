@@ -221,8 +221,9 @@
             const [a, b] = [canon(c.type), canon(rc.type)].map(x => RANK[x.split(' ')[0]] || 0), smaller = a && b && a < b;
             const why = dialect === 'mysql' ? 'MySQL refuses to create this foreign key.'
               : smaller ? `once ${f.ref} ids pass the ${c.type} limit, inserts here start failing.` : 'joins need a type conversion and may skip indexes.';
-            add('fk-type-mismatch', T, cn, `${cn} is ${c.type} but ${f.ref}.${rc.name} is ${rc.type}: ${why}`, `Make ${cn} the same type as ${f.ref}.${rc.name} (${rc.type}).`, true,
-              dialect === 'mysql' || smaller ? 'critical' : 'warning');
+            add('fk-type-mismatch', T, cn, `${cn} is ${c.type} but ${f.ref}.${rc.name} is ${rc.type}: ${why}`, smaller ? `Make ${cn} the same type as ${f.ref}.${rc.name} (${rc.type}).`
+                : `Make both columns the same type, usually by widening ${f.ref}.${rc.name}. Never shrink ${cn} without checking its values fit.`,
+              smaller, dialect === 'mysql' || smaller ? 'critical' : 'warning'); // automatic only when it widens: shrinking can lose data
           }
         });
         if (dialect !== 'mysql' && !leads(t, f.cols))
@@ -265,7 +266,7 @@
   // The full schema is the original text with surgical edits, so comments, CHECKs and options survive.
   function improve(src, model, findings, ids, dialect = dialectOf(src || '')) {
     const my = dialect === 'mysql', sq = dialect === 'sqlite';
-    const pick = new Set(ids), order = Object.keys(RULES);
+    const pick = new Set(ids), order = ['int-primary-key', ...Object.keys(RULES)]; // widen keys first: it also widens the columns that link to them
     const chosen = findings.filter(f => pick.has(f.id) && f.auto).sort((a, b) => order.indexOf(a.rule) - order.indexOf(b.rule));
     const T = n => model.tables.find(t => t.name === n);
     const qi = n => /^[a-z_][a-z0-9_$]*$/.test(n) && !RESERVED.has(n) ? n : my ? '`' + n + '`' : `"${n}"`;
@@ -303,7 +304,7 @@
         case 'fk-type-mismatch': {
           const x = t.fks.find(k => k.cols.some(n => n.toLowerCase() === c.name.toLowerCase()));
           const p = T(x.ref), pc = colOf(p, x.refCols[x.cols.findIndex(n => n.toLowerCase() === c.name.toLowerCase())]);
-          setType(sql, t, c, plain(typeNow(p, pc)));
+          if (canon(typeNow(t, c)) !== canon(typeNow(p, pc))) setType(sql, t, c, plain(typeNow(p, pc))); // already done by a widened key
           break;
         }
         case 'float-money': setType(sql, t, c, NUM); break;
@@ -342,7 +343,7 @@
           break;
         }
       }
-      steps.push({ finding: f, sql });
+      if (sql.length) steps.push({ finding: f, sql });
     }
 
     let schema = null;

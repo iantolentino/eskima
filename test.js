@@ -84,6 +84,14 @@ assert(!find(pf, 'fk-not-indexed', 'user_id'));
 assert.strictEqual(find(pf, 'fk-type-mismatch', 'author_id').level, 'critical'); // integer link to a bigint key overflows
 assert.strictEqual(audit(parse(pg.replace('author_id integer', 'author_id numeric')), 'postgres').find(x => x.rule === 'fk-type-mismatch').level, 'warning');
 
+// never shrink a column: a BIGINT link to a SERIAL key is fixed by widening the key, once
+const wide = `CREATE TABLE c (id SERIAL PRIMARY KEY); CREATE TABLE o (id BIGINT PRIMARY KEY, c_id BIGINT NOT NULL REFERENCES c(id));`;
+const wm = parse(wide), wf = audit(wm, 'postgres');
+assert(!find(wf, 'fk-type-mismatch', 'c_id').auto);
+const wr = improve(wide, wm, wf, wf.map(x => x.id), 'postgres');
+assert(!/c_id TYPE INTEGER/.test(wr.migration) && wr.migration.includes('ALTER TABLE c ALTER COLUMN id TYPE BIGINT;'), wr.migration);
+assert(!find(wr.after, 'fk-type-mismatch'));
+
 // mysqldump (Laravel): sessions.user_id has no FK on purpose, so it is never auto-fixed
 const my2 = `CREATE TABLE \`users\` (\`id\` bigint unsigned NOT NULL AUTO_INCREMENT, \`created_at\` timestamp NULL DEFAULT NULL, PRIMARY KEY (\`id\`)) ENGINE=InnoDB;
 CREATE TABLE \`sessions\` (\`id\` varchar(255) NOT NULL, \`user_id\` bigint unsigned DEFAULT NULL, PRIMARY KEY (\`id\`), KEY \`s_u\` (\`user_id\`)) ENGINE=InnoDB;`;

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eskima · database schemas that survive growth</title>
+<meta name="description" content="Eskima is a skill for AI coding agents and a free online tool. It reads your app, designs or audits your database schema against standards for large systems, and turns the fixes you pick into migration SQL.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>(() => { const p = localStorage.getItem('app.theme') || 'system'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="site.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+<script src="app/eskima.js?v=1.2"></script>
+</head>
+<body id="top">
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>Eskima</a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#checks">What it checks</a>
+      <a href="#before-after">Before / after</a>
+      <a href="#commands">Commands</a>
+      <a href="#install">Install</a>
+      <a href="docs.html">Docs</a>
+    </div>
+    <span class="push"></span>
+    <button class="icon-btn" data-theme-toggle aria-label="Switch light or dark"><i data-lucide="sun-moon" class="ico"></i></button>
+    <button class="icon-btn menu-btn" data-menu aria-label="Open the menu"><i data-lucide="menu" class="ico"></i></button>
+    <a class="btn primary small" href="app/"><i data-lucide="square-arrow-out-up-right" class="ico"></i><span class="lbl-long">Use the Tool Online</span></a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow"><span class="dot"></span>Eskima 1.2 · a database skill for AI agents</p>
+      <h1>Schemas that survive growth.<span>Reviewed before they break.</span></h1>
+      <p class="sub">Eskima reads your app first, then designs or audits its database against standards for large systems. It ranks what will <b>lose data</b>, <b>slow you down</b> or <b>block growth</b>, and turns the fixes you choose into migration SQL.</p>
+      <div class="ctas">
+        <a class="btn primary big" href="#install">Install in two lines</a>
+        <a class="btn big" href="app/">Use the Tool Online</a>
+        <a class="btn big" href="docs.html">Read the docs</a>
+      </div>
+    </div>
+    <div class="console" aria-label="Try the audit">
+      <div class="console-bar"><i data-lucide="terminal" class="ico"></i><b>Live audit</b><span>edit the SQL, the findings update</span><span class="push"></span><span id="tally"></span></div>
+      <textarea id="demoSql" spellcheck="false" aria-label="Schema to audit">CREATE TABLE customers (
+  id SERIAL PRIMARY KEY,
+  email VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE orders (
+  id SERIAL PRIMARY KEY,
+  customer_id BIGINT REFERENCES customers(id),
+  total FLOAT NOT NULL,
+  placed_at VARCHAR(30)
+);</textarea>
+      <ul class="findings" id="demoOut" aria-live="polite"></ul>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="numbers">
+  <div class="wrap">
+    <p class="kicker"><b>01</b>The numbers</p>
+    <h2>Fixed rules. Same answer every time.</h2>
+    <p class="intro">Every finding comes from a written rule with a fixed level, so two people checking the same schema get the same result. Measured on the example schemas that ship with Eskima.</p>
+    <div class="grid g4">
+      <div class="card stat"><b>19</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
+      <div class="card stat"><b>3</b><span>Levels</span><p>Critical, warning, suggestion. Decided by what breaks if nobody fixes it.</p></div>
+      <div class="card stat"><b>4<small> → </small>0</b><span>Criticals</span><p>On the 8-table shop example, after applying the automatic fixes once.</p></div>
+      <div class="card stat"><b>0.1<small>s</small></b><span>For 3,000 tables</span><p>Built for big systems: checks are instant, the tree and diagram load lazily.</p></div>
+    </div>
+    <p class="note">Automatic fixes cover the mechanical rules. Decisions such as delete behaviour or splitting a list into its own table stay with you or your agent.</p>
+  </div>
+</section>
+
+<section id="before-after">
+  <div class="wrap">
+    <p class="kicker"><b>02</b>Before / after</p>
+    <h2>You pick the fixes. Eskima writes the migration.</h2>
+    <p class="intro">This is real output, generated in your browser from the schema in the live audit above. It patches your own file instead of rewriting it, so comments and constraints survive.</p>
+    <div class="grid g2">
+      <div class="pane"><div class="pane-head"><i data-lucide="file-code-2" class="ico"></i>Your schema<span class="push"></span><small>as written</small></div><pre id="baBefore"></pre><div class="tally" id="baBeforeTally"></div></div>
+      <div class="pane"><div class="pane-head"><i data-lucide="wand-sparkles" class="ico"></i>Migration Eskima writes<span class="push"></span><small>PostgreSQL</small></div><pre id="baAfter"></pre><div class="tally" id="baAfterTally"></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <p class="kicker"><b>03</b>How it works</p>
+    <h2>Understand first. Then design, check and fix.</h2>
+    <p class="intro">A schema built from a guess at the app is the most expensive bug there is. So the agent reads your project before it writes a single table.</p>
+    <div class="steps">
+      <div class="card"><h3>Understand the app</h3><p>Reads the README, models, migrations, routes and queries. Writes a short brief: entities, relationships, lifecycles, access patterns, expected scale.</p></div>
+      <div class="card"><h3>Design the schema</h3><p>Writes the DDL and migrations in your framework's style, following the standards: keys, types, constraints, indexes for real queries.</p></div>
+      <div class="card"><h3>Audit</h3><p>The rules catch the mechanical problems. The agent's review covers what rules cannot see: wrong cardinality, tenancy leaks, unsafe deletes.</p></div>
+      <div class="card"><h3>Fix what you choose</h3><p>Nothing is applied until you pick. You get a migration for the live database and an improved schema for new installs. SQL is never run for you.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="checks">
+  <div class="wrap">
+    <p class="kicker"><b>04</b>What it checks</p>
+    <h2>The level belongs to the rule, not to a mood.</h2>
+    <p class="intro">One question decides each level: what breaks if nobody fixes this, and how hard is it to undo later? The full list, with the reason for each rule, is in the docs.</p>
+    <div class="grid g3 rules" id="rules"></div>
+  </div>
+</section>
+
+<section id="see">
+  <div class="wrap">
+    <p class="kicker"><b>05</b>See it</p>
+    <h2>Upload a schema. Understand it in a minute.</h2>
+    <p class="intro">The online tool runs entirely in your browser: your schema is never uploaded anywhere. Drop a .sql file and move between views.</p>
+    <div class="grid g3">
+      <div class="card"><h3><i data-lucide="layout-dashboard" class="ico"></i>Overview</h3><p>A health check: issue counts, what to fix first, the most connected tables and the ones linked to nothing.</p></div>
+      <div class="card"><h3><i data-lucide="workflow" class="ico"></i>Diagram</h3><p>A detailed ER diagram or a simple flowchart. Centre on one table and choose how far out to see.</p></div>
+      <div class="card"><h3><i data-lucide="list-tree" class="ico"></i>Tree</h3><p>A real branching tree: each table's columns, the tables it points to, and the tables that point to it.</p></div>
+      <div class="card"><h3><i data-lucide="sheet" class="ico"></i>Spreadsheet</h3><p>One sheet per table, one row per column. Filter, find problems, and download for Excel.</p></div>
+      <div class="card"><h3><i data-lucide="triangle-alert" class="ico"></i>Issues</h3><p>Every finding with the reason and the fix. Tick the ones Eskima can fix automatically.</p></div>
+      <div class="card"><h3><i data-lucide="file-check-2" class="ico"></i>Improved schema</h3><p>Confirm your picks to get the migration script and the fixed schema, ready to copy or download.</p></div>
+    </div>
+    <p style="margin-top:28px"><a class="btn primary big" href="app/">Use the Tool Online</a></p>
+  </div>
+</section>
+
+<section id="commands">
+  <div class="wrap">
+    <p class="kicker"><b>06</b>Commands</p>
+    <h2>Two commands for your agent.</h2>
+    <p class="intro">Inside Claude Code, Eskima adds two slash commands. You can also just ask in plain words.</p>
+    <table class="cmds"><tbody>
+      <tr><td><code>/eskima-audit</code></td><td>Finds the schema in your project (SQL dumps, Prisma, Laravel, Django and other migrations), reports Critical, Warning and Suggestion, then asks which fixes to apply.</td></tr>
+      <tr><td><code>/eskima-audit db/schema.sql --fix</code></td><td>Checks that file and applies every automatic fix straight away.</td></tr>
+      <tr><td><code>/eskima-review</code></td><td>Reads your app first (models, routes, queries), then checks that the schema fits how the app really works and how it will grow.</td></tr>
+      <tr><td><code>/eskima-review orders</code></td><td>The same review, going deeper on one area.</td></tr>
+      <tr><td><code>"Design the database for this app"</code></td><td>Reads the app, writes a new schema.sql and migrations, then audits them.</td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<section id="install" class="install">
+  <div class="wrap">
+    <p class="kicker"><b>07</b>Install</p>
+    <h2>Two lines. Then ask your agent.</h2>
+    <p class="intro">Works with Claude Code. No account, no server, no tracking.</p>
+    <div class="grid g3">
+      <div class="card"><h3>1. Download</h3><p>Get the skill and unzip it. You get an <code>eskima</code> folder.</p><p style="margin-top:14px"><a class="btn primary" href="eskima.zip" download><i data-lucide="download" class="ico"></i>Download eskima.zip</a></p></div>
+      <div class="card"><h3>2. Add it to Claude Code</h3><p>Open Claude Code in the folder that contains <code>eskima</code> and type:</p>
+        <div class="code-block"><pre id="c1">/plugin marketplace add ./eskima
+/plugin install eskima@eskima</pre><button class="btn small copy" data-copy="c1">Copy</button></div></div>
+      <div class="card"><h3>3. Use it</h3><p>In any project:</p>
+        <div class="code-block"><pre id="c2">/eskima-review</pre><button class="btn small copy" data-copy="c2">Copy</button></div>
+        <p style="margin-top:12px">No Claude Code? The <a href="app/">online tool</a> and the <a href="docs.html#cli">command line</a> run the same checks.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top" style="font-size:15px"><span class="mark" style="width:22px;height:22px;border-radius:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/></svg></span>Eskima</a>
+    <span>Database schemas that survive growth.</span>
+    <span class="push"></span>
+    <a href="docs.html">Docs</a><a href="app/">Use the Tool Online</a><a href="eskima.zip" download>Download</a>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script>
+  const { audit, parse, improve, dialectOf, RULES } = Eskima;
+  const LABEL = { critical: 'Critical', warning: 'Warning', info: 'Suggestion' };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const tally = fs => ['critical', 'warning', 'info'].map(l => `<span class="lvl ${l}">${fs.filter(f => f.level === l).length} ${LABEL[l].toLowerCase()}</span>`).join('');
+
+  // live audit + before/after, both from the same textarea
+  const box = document.getElementById('demoSql');
+  function run() {
+    let m, fs;
+    try { m = parse(box.value); fs = audit(m, dialectOf(box.value)); }
+    catch (e) { document.getElementById('demoOut').innerHTML = `<li>Could not read this SQL: ${esc(e.message)}</li>`; return; }
+    document.getElementById('tally').innerHTML = `${m.tables.length} table${m.tables.length === 1 ? '' : 's'}`;
+    document.getElementById('demoOut').innerHTML = fs.length
+      ? fs.map(f => `<li><span class="lvl ${f.level}">${LABEL[f.level]}</span><span>${esc(RULES[f.rule].title)} <code>${esc(f.table)}${f.column ? '.' + esc(f.column) : ''}</code></span></li>`).join('')
+      : `<li class="ok">No problems found${m.tables.length ? '' : ': add a CREATE TABLE'}.</li>`;
+    const r = improve(box.value, m, fs, fs.filter(f => f.auto).map(f => f.id), dialectOf(box.value));
+    document.getElementById('baBefore').textContent = box.value;
+    document.getElementById('baAfter').textContent = r.migration;
+    document.getElementById('baBeforeTally').innerHTML = tally(fs);
+    document.getElementById('baAfterTally').innerHTML = r.after ? 'Left after the fixes: ' + tally(r.after) : '';
+  }
+  box.addEventListener('input', run);
+  run();
+
+  // rules grouped by level, straight from the engine
+  document.getElementById('rules').innerHTML = [
+    ['critical', 'Can lose or corrupt data, or block growth. Fix before going live.'],
+    ['warning', 'Will hurt speed or data quality as the system grows. Fix soon.'],
+    ['info', 'Good practice. Cheap to do now, harder later.'],
+  ].map(([l, d]) => `<div class="card"><h3><span class="lvl ${l}">${LABEL[l]}</span></h3><p>${d}</p><ul>${
+    Object.values(RULES).filter(r => r.level === l).map(r => `<li>${esc(r.title)}<small>${r.auto ? 'Automatic fix' : 'Fixed by hand'}</small></li>`).join('')}</ul></div>`).join('');
+</script>
+</body>
+</html>

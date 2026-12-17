@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Docs · Eskima</title>
+<meta name="description" content="How to install and use Eskima: the AI agent skill, the online tool and the command line. Every rule, level and option explained.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>(() => { const p = localStorage.getItem('app.theme') || 'system'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="site.css">
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
+<script src="app/eskima.js?v=1.2"></script>
+</head>
+<body>
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>Eskima</a>
+    <div class="links">
+      <a href="./#how">How it works</a>
+      <a href="./#checks">What it checks</a>
+      <a href="./#before-after">Before / after</a>
+      <a href="./#commands">Commands</a>
+      <a href="./#install">Install</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </div>
+    <span class="push"></span>
+    <button class="icon-btn" data-theme-toggle aria-label="Switch light or dark"><i data-lucide="sun-moon" class="ico"></i></button>
+    <button class="icon-btn menu-btn" data-menu aria-label="Open the menu"><i data-lucide="menu" class="ico"></i></button>
+    <a class="btn primary small" href="app/"><i data-lucide="square-arrow-out-up-right" class="ico"></i><span class="lbl-long">Use the Tool Online</span></a>
+  </div>
+</nav>
+
+<div class="wrap docs">
+  <aside class="toc" aria-label="On this page">
+    <p>Start</p>
+    <a href="#start">Getting started</a>
+    <a href="#install">Install the skill</a>
+    <p>Use</p>
+    <a href="#commands">Agent commands</a>
+    <a href="#tool">The online tool</a>
+    <a href="#cli">Command line</a>
+    <p>Reference</p>
+    <a href="#levels">How levels are decided</a>
+    <a href="#rules">Every rule</a>
+    <a href="#fixes">Automatic fixes</a>
+    <a href="#databases">Supported databases</a>
+    <a href="#json">Eskima JSON</a>
+    <a href="#limits">Limits and privacy</a>
+    <a href="#faq">FAQ</a>
+  </aside>
+
+  <article class="doc">
+    <h1>Eskima docs</h1>
+    <p class="lede">Eskima designs, audits and visualizes relational database schemas. It is a skill for AI coding agents, an online tool and a command line, and all three use the same rules.</p>
+
+    <h2 id="start">Getting started</h2>
+    <p>Pick the way that fits what you are doing:</p>
+    <table>
+      <tr><th>If you want to</th><th>Use</th></tr>
+      <tr><td>Look at a schema and fix it yourself</td><td><a href="app/">The online tool</a>: upload a .sql file, nothing to install</td></tr>
+      <tr><td>Have your agent review the project and write the fixes</td><td><a href="#install">The skill</a> in Claude Code, then <code>/eskima-review</code></td></tr>
+      <tr><td>Block a build when a critical problem is added</td><td><a href="#cli">The command line</a>: it exits with code 1 on criticals</td></tr>
+    </table>
+    <p>Need a schema to try? Download one of the examples: <a href="examples/1-easy-blog.sql" download>easy blog</a> (4 tables, MySQL), <a href="examples/2-mvp-shop.sql" download>MVP shop</a> (8 tables, PostgreSQL) or <a href="examples/3-scalable-saas.sql" download>scalable SaaS</a> (49 tables, PostgreSQL).</p>
+
+    <h2 id="install">Install the skill</h2>
+    <h3>As a Claude Code plugin</h3>
+    <ol>
+      <li><a href="eskima.zip" download>Download eskima.zip</a> and unzip it. You get an <code>eskima</code> folder.</li>
+      <li>Open Claude Code in the folder that contains <code>eskima</code> and type:</li>
+    </ol>
+    <pre>/plugin marketplace add ./eskima
+/plugin install eskima@eskima</pre>
+    <p>The skill and both commands are now available in every project.</p>
+    <h3>By hand</h3>
+    <p>Copy the files into your Claude Code folders (PowerShell, from inside the <code>eskima</code> folder):</p>
+    <pre>Copy-Item -Recurse skills\eskima "$env:USERPROFILE\.claude\skills\eskima"
+Copy-Item commands\*.md "$env:USERPROFILE\.claude\commands\"</pre>
+    <p class="muted">On macOS or Linux: <code>cp -r skills/eskima ~/.claude/skills/</code> and <code>cp commands/*.md ~/.claude/commands/</code>.</p>
+
+    <h2 id="commands">Agent commands</h2>
+    <h3><code>/eskima-audit [file or folder] [--fix | --fix=rule,rule] [--dialect=postgres|mysql|sqlite]</code></h3>
+    <p>Checks the schema on its own, without reading the app. Claude finds the schema (SQL, Prisma, Laravel, Django, TypeORM, Rails or Sequelize migrations), converts it to SQL if needed, runs the rules, then reviews it against the standards for what the rules cannot see.</p>
+    <p>The report lists Critical, Warning and Suggestion findings, each marked "automatic fix" or "fix by hand", and ends with what is already good. Without <code>--fix</code>, Claude asks which fixes to apply before writing anything.</p>
+    <h3><code>/eskima-review [file or folder] [focus]</code></h3>
+    <p>The full review. Claude reads the app first (README, models, routes, forms, jobs, reports) and writes a short brief: entities, relationships, lifecycles, access patterns, scale, tenancy. Then it checks the schema fits that brief, and names the code path that proves each problem, for example "the orders list filters by status and date, but there is no index for it".</p>
+    <h3>Plain words</h3>
+    <p>"Design the database for this app" makes Claude read the project, write <code>schema.sql</code> plus migrations in your framework's style, and audit them before showing you.</p>
+    <div class="callout">Claude writes migration files for you to review. It never runs SQL against your database.</div>
+
+    <h2 id="tool">The online tool</h2>
+    <p>Open <a href="app/">the tool</a>, drop a <code>.sql</code> or <code>.json</code> file (or paste the SQL) and press <b>Analyze schema</b>. <b>Clear</b> empties the box and forgets the loaded schema.</p>
+    <table>
+      <tr><th>Page</th><th>What it is for</th></tr>
+      <tr><td>Overview</td><td>The health check: counts, what to fix first, most connected tables, tables linked to nothing.</td></tr>
+      <tr><td>Diagram</td><td>Detailed (ER diagram with columns) or Simple (boxes and arrows). Centre on a table and choose how many steps out.</td></tr>
+      <tr><td>Tree</td><td>A branching tree from the schema or one table: columns, the tables it points to, the tables that point to it, and issues.</td></tr>
+      <tr><td>Spreadsheet</td><td>One sheet per table with type, required, keys, links and issues. Download for Excel.</td></tr>
+      <tr><td>Issues</td><td>Every finding with why it matters. Tick the automatic fixes you want.</td></tr>
+      <tr><td>Improved schema</td><td>Pick the database, confirm, and copy or download the migration and the fixed schema.</td></tr>
+      <tr><td>Raw schema</td><td>See or edit the SQL you loaded.</td></tr>
+    </table>
+
+    <h2 id="cli">Command line</h2>
+    <p>Needs Node.js 18 or newer. The engine is a single file, <code>skills/eskima/viewer/eskima.js</code>, with no dependencies.</p>
+    <pre>node eskima.js schema.sql                          # list the problems
+node eskima.js schema.sql --json                   # the same, as JSON
+node eskima.js schema.sql --fix                    # apply every automatic fix
+node eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out=fixes</pre>
+    <table>
+      <tr><th>Option</th><th>Meaning</th></tr>
+      <tr><td><code>--json</code></td><td>Print findings as JSON.</td></tr>
+      <tr><td><code>--fix</code></td><td>Apply fixes: <code>all</code> (default), a list of rule names, or a list of finding ids.</td></tr>
+      <tr><td><code>--dialect</code></td><td><code>postgres</code>, <code>mysql</code> or <code>sqlite</code>. Detected from the file when left out.</td></tr>
+      <tr><td><code>--out</code></td><td>Folder for the output files. Defaults to the schema's folder.</td></tr>
+    </table>
+    <p><code>--fix</code> writes <code>&lt;name&gt;.migration.sql</code> (changes for a database that already has data) and <code>&lt;name&gt;.improved.sql</code> (your file with the fixes applied, comments and constraints kept). The command exits with code 1 while critical problems remain.</p>
+
+    <h2 id="levels">How levels are decided</h2>
+    <p>Each rule has one fixed level, so the same pattern always gets the same level. One question decides it: what breaks if nobody fixes this, and how hard is it to undo later?</p>
+    <table>
+      <tr><td><span class="lvl critical">Critical</span></td><td>Can lose or corrupt data, or stop the system from growing. Fix before going live.</td></tr>
+      <tr><td><span class="lvl warning">Warning</span></td><td>Will make the system slower or the data messier as it grows. Fix soon.</td></tr>
+      <tr><td><span class="lvl info">Suggestion</span></td><td>Good practice that is cheap now and harder later.</td></tr>
+    </table>
+    <p class="muted">One exception, stated in the rule: linked columns with different types are critical on MySQL (the key cannot be created) or when the link column is smaller than the key it points to, and a warning otherwise.</p>
+
+    <h2 id="rules">Every rule</h2>
+    <p class="muted">Generated from the engine itself, so this list is always current.</p>
+    <div id="ruleList"></div>
+
+    <h2 id="fixes">Automatic fixes</h2>
+    <p>A fix is automatic only when it needs no decision about your data. Eskima then edits your own file in place instead of regenerating it, so comments, CHECK constraints and table options survive. The migration it writes is careful:</p>
+    <ul>
+      <li>Indexes are created without locking writes on PostgreSQL (<code>CREATE INDEX CONCURRENTLY</code>).</li>
+      <li>Text dates are converted with a safe cast, and the script tells you to check the values first.</li>
+      <li>Widening an ID also widens every column that links to it.</li>
+      <li>Unique indexes come with the query that finds duplicates before you create them.</li>
+      <li>On MySQL, the time zone is set to UTC before TIMESTAMP columns become DATETIME.</li>
+    </ul>
+    <p>Run every migration on a copy or a staging database first. On very large tables, change types with expand, migrate, contract: add the new column, copy in batches, then switch.</p>
+
+    <h2 id="databases">Supported databases</h2>
+    <table>
+      <tr><th>Database</th><th>Reads</th><th>Writes fixes</th></tr>
+      <tr><td>PostgreSQL</td><td>CREATE TABLE scripts and <code>pg_dump</code> output</td><td>Yes</td></tr>
+      <tr><td>MySQL / MariaDB</td><td>CREATE TABLE scripts and <code>mysqldump</code> output</td><td>Yes</td></tr>
+      <tr><td>SQLite</td><td>CREATE TABLE scripts</td><td>Indexes and new columns (SQLite cannot change column types)</td></tr>
+      <tr><td>SQL Server</td><td>Not yet: the agent converts it to PostgreSQL-style DDL first</td><td>No</td></tr>
+      <tr><td>Prisma, Laravel, Django, Rails, TypeORM, Sequelize</td><td>Through the agent, which converts them to SQL</td><td>As migrations in your framework</td></tr>
+    </table>
+
+    <h2 id="json">Eskima JSON</h2>
+    <p>Instead of SQL you can upload a JSON model, for example generated from your own tooling:</p>
+    <pre>{ "tables": [
+  { "name": "orders",
+    "columns": [ { "name": "id", "type": "BIGINT", "nullable": false },
+                 { "name": "user_id", "type": "BIGINT", "nullable": false } ],
+    "pk": ["id"],
+    "fks": [ { "cols": ["user_id"], "ref": "users", "refCols": ["id"], "onDelete": "CASCADE" } ],
+    "indexes": [ { "cols": ["user_id"], "unique": false } ] } ] }</pre>
+
+    <h2 id="limits">Limits and privacy</h2>
+    <ul>
+      <li>The online tool runs in your browser. Your schema is never uploaded; it is kept in this browser's storage until you press Clear.</li>
+      <li>The rules see the schema, not your data or queries. Problems such as wrong cardinality or a missing entity need the agent's review, which reads the app.</li>
+      <li>Only <code>ADD</code> in <code>ALTER TABLE</code> is tracked; drops and renames in later statements are ignored.</li>
+      <li>The diagram and icons load from public CDNs, so the tool needs internet for those parts.</li>
+    </ul>
+
+    <h2 id="faq">FAQ</h2>
+    <h3>Does it change my database?</h3>
+    <p>No. Every path ends in SQL files you read and run yourself.</p>
+    <h3>Why is a finding marked "fixed by hand"?</h3>
+    <p>Because the fix needs a decision only you can make: what deleting a parent should do, how to split a list into its own table, what to rename a column to.</p>
+    <h3>Can I trust the levels?</h3>
+    <p>They come from fixed rules, so they are consistent, not perfect. A suggestion can matter more in your app, and the agent's review is where that judgment happens.</p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Eskima · Database schemas that survive growth.</span>
+    <span class="push"></span>
+    <a href="./">Home</a><a href="app/">Use the Tool Online</a><a href="eskima.zip" download>Download</a>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+<script>
+  const LABEL = { critical: 'Critical', warning: 'Warning', info: 'Suggestion' };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  document.getElementById('ruleList').innerHTML = `<table><tr><th>Rule</th><th>What it looks for</th><th>Why it matters</th><th>Automatic fix</th></tr>${
+    Object.entries(Eskima.RULES).map(([id, r]) => `<tr><td><b>${esc(r.title)}</b><br><span class="lvl ${r.level}">${LABEL[r.level]}</span> <code>${id}</code></td><td>${esc(r.checks)}</td><td>${esc(r.why)}</td><td>${r.auto ? esc(r.auto) : '<span class="muted">By hand</span>'}</td></tr>`).join('')}</table>`;
+</script>
+</body>
+</html>

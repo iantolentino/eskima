@@ -264,6 +264,22 @@ const VIEWS = {
         <textarea class="field code" id="pasteBox" style="min-height:140px" spellcheck="false" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL&#10;);">${esc(staged ? staged.text : '')}</textarea>
         ${err ? `<p class="form-error">This schema could not be read: ${esc(err)}. Check the SQL near that point and try again.</p>` : ''}
         <div class="form-actions" style="margin-top:12px"><button class="btn" data-act="clear">Clear</button><button class="btn primary" data-act="analyze">Analyze schema</button></div></div></div>
+    <div class="card"><div class="card-head"><h3>Use it with your AI agent</h3><span>Claude Code</span></div>
+      <p class="pad muted" style="margin:0">The same checks run inside Claude Code, which can also read your app first and write the migration files for you.</p>
+      <div class="pad"><h4 style="margin:0 0 6px">1. Install it once</h4><p class="muted" style="margin:0 0 6px">Type these two lines in Claude Code:</p>
+        <pre class="code" id="cmdInstall" style="margin:0">/plugin marketplace add iantolentino/eskima
+/plugin install eskima@eskima</pre>
+        <div class="card-actions" style="justify-content:flex-end;padding:8px 0 0"><button class="btn" data-act="copy" data-src="cmdInstall">Copy</button></div></div>
+      <div class="pad" style="padding-top:0"><h4 style="margin:0 0 6px">2. Ask it to check your schema</h4></div>
+      <table class="table log"><tbody>
+        <tr><td style="width:1%;white-space:nowrap"><code>/eskima-audit</code></td><td>Finds the schema in your project (SQL, Prisma, Laravel, Django and other migrations), lists Critical, Warning and Suggestion, then asks which fixes to apply.</td></tr>
+        <tr><td style="white-space:nowrap"><code>/eskima-audit db/schema.sql --fix</code></td><td>Checks that file and applies every automatic fix straight away.</td></tr>
+        <tr><td style="white-space:nowrap"><code>/eskima-review</code></td><td>Reads your app first (models, routes, queries), then checks the schema fits how the app really works and how it will grow.</td></tr>
+        <tr><td style="white-space:nowrap"><code>/eskima-review orders</code></td><td>The same review, looking deeper at one area.</td></tr>
+        <tr><td style="white-space:nowrap"><span class="muted">Plain words</span></td><td>"Design the database for this app" writes a new schema.sql and migrations, then checks them.</td></tr>
+      </tbody></table>
+      <div class="pad" style="margin-top:8px"><h4 style="margin:0 0 6px">3. Review what it wrote</h4><p class="muted" style="margin:0">Claude saves a migration script and an improved schema for you to read. It never runs SQL against your database. Drop the improved schema here to see it as a diagram.</p>
+        <p class="muted" style="margin:8px 0 0">No Claude Code? From a terminal: <code>node skills/eskima/viewer/eskima.js schema.sql --fix</code></p></div></div>
     <div class="card"><div class="card-head"><h3>Need a schema to try?</h3><span>In the examples folder of this project</span></div>
       <table class="table log"><tbody>
         <tr><td style="width:1%"><span class="chip">Easy</span></td><td><code>examples/1-easy-blog.sql</code><span class="what-more">A personal blog, 4 tables, MySQL. A few beginner mistakes.</span></td></tr>

@@ -108,32 +108,30 @@ addEventListener('DOMContentLoaded', () => {
 
     // the camera looks at a point of the canvas at a zoom level
     const vw = stage.clientWidth, vh = stage.clientHeight, cam = { x: 0, y: 0, s: 1 };
-    const fit = Math.min(1.25, vw * .92 / W); // large monitors zoom in a little so text is not tiny
+    // each part is shown as large as it can be while the whole container fits on screen (up to 125% on big monitors)
+    const fit = b => Math.min(1.25, vw * .92 / b.w, vh * .9 / b.h), mid = b => b.y + b.h / 2;
     const apply = () => gsap.set(world, { x: vw / 2 - cam.x * cam.s, y: vh / 2 - cam.y * cam.s, scale: cam.s });
-    const tall = b => b.h * fit > vh * .9;
-    const top = b => tall(b) ? b.y + vh * .5 / fit - 40 / fit : b.y + b.h / 2; // tall parts start at their top...
-    const low = b => tall(b) ? b.y + b.h - vh * .5 / fit + 40 / fit : top(b);  // ...and the camera pans down them
-    Object.assign(cam, { x: W / 2, y: top(box[0]), s: fit }); apply();
+    Object.assign(cam, { x: W / 2, y: mid(box[0]), s: fit(box[0]) }); apply();
 
     const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onUpdate: apply });
-    const read = i => { const b = box[i]; if (tall(b)) tl.to(cam, { y: low(b), duration: (low(b) - top(b)) * fit / 650 }); tl.to({}, { duration: .5 }); };
-    tl.addLabel('top'); read(0);
+    const read = () => tl.to({}, { duration: .8 }); // hold on each part so it can be read
+    tl.addLabel('top'); read();
     for (let i = 1; i < parts.length; i++) {
       const b = box[i], id = parts[i].id || 'p' + i;
       if (i === 5) { // zoom out over parts 1-5 as one diagram, then dive down into part 6 rising from below
         const s = Math.min(vw * .9 / (box[1].x + W), vh * .9 / bottom(4));
         tl.addLabel('overview').to(cam, { x: (box[1].x + W) / 2, y: bottom(4) / 2, s, duration: 2.2 }).to({}, { duration: .8 });
         tl.addLabel(id).to(wires[4], { strokeDashoffset: 0, duration: 1.2, ease: 'none' })
-          .to(cam, { x: b.x + W / 2, y: top(b), s: fit, duration: 2.2, ease: 'power3.inOut' }, '<');
+          .to(cam, { x: b.x + W / 2, y: mid(b), s: fit(b), duration: 2.2, ease: 'power3.inOut' }, '<');
       } else { // travel along the connector, pulling back mid-way; the road to part 7 pulls back further so it feels far
         const d = i === 6 ? 2.6 : 1.4, dip = i === 6 ? .34 : .7;
         tl.addLabel(id).to(wires[i - 1], { strokeDashoffset: 0, duration: d, ease: 'none' })
-          .to(cam, { x: b.x + W / 2, y: top(b), duration: d }, '<')
-          .to(cam, { s: fit * dip, duration: d / 2, ease: 'sine.out' }, '<')
-          .to(cam, { s: fit, duration: d / 2, ease: 'sine.in' }, '>');
+          .to(cam, { x: b.x + W / 2, y: mid(b), duration: d }, '<')
+          .to(cam, { s: Math.min(fit(box[i - 1]), fit(b)) * dip, duration: d / 2, ease: 'sine.out' }, '<')
+          .to(cam, { s: fit(b), duration: d / 2, ease: 'sine.in' }, '>');
       }
       tl.call(enter, [parts[i]], '-=.6');
-      read(i);
+      read();
     }
 
     const st = ScrollTrigger.create({ trigger: stage, start: 'top 60px', end: () => '+=' + tl.duration() * 520, pin: true, scrub: .8, animation: tl });

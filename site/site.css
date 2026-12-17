@@ -204,3 +204,16 @@ footer .mark { width: 22px; height: 22px; }
   -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.25) 40%, #000 60%), linear-gradient(transparent, #000 12%, #000 88%, transparent); mask-composite: intersect; }
 .hero .wrap { position: relative; z-index: 1; }
 @media (max-width: 900px) { .hero-bg { opacity: .3; -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent); } }
+
+/* ---------- motion (motion.js) ---------- */
+.pre-anim .hero .wrap { visibility: hidden; } /* hidden only until the entrance starts, at most 3 s */
+.progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--tint), #6d5df5, #34d399); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.steps .card::after { transform: scaleX(var(--draw, 1)); transform-origin: left; }
+.card, .pane { transition: box-shadow .3s ease, transform .3s var(--ease-out); }
+@media (hover: hover) {
+  .grid > .card:hover, .steps .card:hover, .pane:hover { box-shadow: var(--shadow-float); }
+  #see .card:hover h3 .lucide, .rules .card:hover .lvl { transform: scale(1.15); }
+}
+#see .card h3 .lucide, .rules .lvl { transition: transform .35s var(--ease-bounce); }
+.lvl { display: inline-block; }
+.stat b span { display: inline; font-weight: inherit; }

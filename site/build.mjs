@@ -10,7 +10,7 @@ const viewer = path.join(root, 'skills/eskima/viewer');
 fs.rmSync(out, { recursive: true, force: true });
 
 const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true });
-for (const f of ['index.html', 'docs.html', 'site.css', 'site.js', 'bg.js', 'favicon.svg']) copy(`site/${f}`, f);
+for (const f of ['index.html', 'docs.html', 'site.css', 'site.js', 'bg.js', 'motion.js', 'favicon.svg']) copy(`site/${f}`, f);
 copy('skills/eskima/viewer/tokens.css', 'tokens.css');
 for (const f of fs.readdirSync(viewer)) copy(`skills/eskima/viewer/${f}`, `app/${f}`);
 copy('examples', 'examples');

@@ -11,6 +11,11 @@
 <link rel="stylesheet" href="site.css?v=BUILD">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
 <script src="app/eskima.js?v=BUILD"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/SplitText.min.js" defer></script>
+<script src="motion.js?v=BUILD" defer></script>
+<script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.documentElement.classList.add('pre-anim'); setTimeout(() => document.documentElement.classList.remove('pre-anim'), 3000); }</script>
 </head>
 <body id="top" class="at-hero">
 
@@ -67,10 +72,10 @@ CREATE TABLE orders (
   <div class="wrap">
     <h2>Fixed rules. Same answer every time.</h2>
     <div class="grid g4">
-      <div class="card stat"><b>19</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
-      <div class="card stat"><b>3</b><span>Levels</span><p>Critical, warning, suggestion. Decided by what breaks if nobody fixes it.</p></div>
-      <div class="card stat"><b>4<small> → </small>0</b><span>Criticals</span><p>On the 8-table shop example, after applying the automatic fixes once.</p></div>
-      <div class="card stat"><b>0.1<small>s</small></b><span>For 3,000 tables</span><p>Built for big systems: checks are instant, the tree and diagram load lazily.</p></div>
+      <div class="card stat"><b data-count="19">19</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
+      <div class="card stat"><b data-count="3">3</b><span>Levels</span><p>Critical, warning, suggestion. Decided by what breaks if nobody fixes it.</p></div>
+      <div class="card stat"><b>4<small> → </small><span data-count="0" data-from="4">0</span></b><span>Criticals</span><p>On the 8-table shop example, after applying the automatic fixes once.</p></div>
+      <div class="card stat"><b><span data-count="0.1" data-dec="1">0.1</span><small>s</small></b><span>For 3,000 tables</span><p>Built for big systems: checks are instant, the tree and diagram load lazily.</p></div>
     </div>
     <p class="note">Automatic fixes cover the mechanical rules. Decisions such as delete behaviour or splitting a list into its own table stay with you or your agent.</p>
   </div>

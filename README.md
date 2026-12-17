@@ -5,7 +5,7 @@ A Claude skill that **understands your app first**, then designs, audits and vis
 - **Skill** (`SKILL.md`): reads your codebase → domain brief → schema DDL + migrations → audit report (critical / warning / suggestion, each with a fix).
 - **Standards** (`references/standards.md`): naming, keys, types, constraints, relationships, normalization, indexing, scale, migrations, security.
 - **Auditor** (`viewer/eskima.js`): parses SQL DDL (MySQL, PostgreSQL, SQLite, SQL Server) or Eskima JSON and flags mechanical problems. Works in Node and the browser.
-- **Viewer** (`viewer/index.html`): upload a schema and see it as an **ER diagram**, **flowchart**, **tree**, **Excel view** (CSV export), **audit** list or **raw**.
+- **Viewer** (`viewer/index.html`): drop or paste a schema and get an **overview** health check, a **diagram** (detailed ER or simple flowchart), a **tree**, a **spreadsheet** (Excel/CSV export), an **issues** list with copyable fixes, and the **source**. Light and dark themes.
 
 ## Install the skill
 
@@ -18,8 +18,8 @@ Then ask Claude things like *"design the database for this app"*, *"audit our sc
 ## Viewer
 
 Open `viewer/index.html` (double-click is fine) and drop a `.sql` / `.json` file on it, or press **Load sample**.
-Diagrams load Mermaid from a CDN, so they need internet; Tree, Excel view and Audit work offline.
-Schemas over 40 tables open focused on the most-connected table — pick any table on the left and change the depth.
+Diagrams load Mermaid from a CDN, so they need internet; everything else works offline.
+Click any table (in the list or the diagram) to focus on it and its neighbours; drag to pan, Ctrl + scroll to zoom.
 
 ## CLI
 

@@ -11,7 +11,7 @@ Eskima has three parts, all in this skill folder:
 |---|---|
 | `references/standards.md` | The rulebook. Every design and review decision follows it. Read it before step 2. |
 | `viewer/eskima.js` | Parser + automated auditor. `node viewer/eskima.js <schema.sql\|.json> [--json]` (exit 1 on critical findings). |
-| `viewer/index.html` | Viewer site: ER diagram, flowchart, tree, Excel view, audit, raw. Opens straight from disk; drag a schema onto it. |
+| `viewer/index.html` | Viewer site: overview, diagram (detailed or simple flowchart), tree, spreadsheet, issues, source. Opens straight from disk; drag a schema onto it. |
 
 Paths below are relative to this skill's folder. Always run the CLI with the absolute path to it.
 
@@ -86,14 +86,15 @@ Run this for any schema you produce and for any schema the user gives you.
 
 Tell the user to open `<skill-dir>/viewer/index.html` (double-click works; diagrams need internet for the Mermaid CDN) and drop the schema file on it. Point them at the view that fits:
 
-- **ER diagram** — columns, keys and cardinality. Best for under ~40 tables, or focused on one table.
-- **Flowchart** — tables and arrows only. Best for seeing how a big system hangs together; click a node to focus.
-- **Tree** — walk from one table to its parents (→) and children (←), expanding as you go. Best for huge schemas.
-- **Excel view** — every column as a row, filterable; "Export Excel (CSV)" opens in Excel/Sheets.
-- **Audit** — the automated findings with fix SQL.
-- **Raw** — the source and the parsed JSON model.
+- **Overview** — health check: counts, what to fix first, most connected tables. Start here.
+- **Diagram → Detailed** — every table with its columns and link types. Best for under ~40 tables, or focused on one table.
+- **Diagram → Simple** — tables and arrows only (flowchart). Best for seeing how a big system hangs together; click a box to focus.
+- **Tree** — walk from one table to its parents and children, expanding as you go. Best for huge schemas.
+- **Spreadsheet** — every column as a row, filterable; Export → Excel (CSV) opens in Excel/Sheets.
+- **Issues** — the automated findings grouped by severity, each with a copyable fix.
+- **Source** — edit the schema text and see what Eskima understood.
 
-Schemas over 40 tables open focused on the most-connected table; use the depth selector or "Show all tables".
+For schemas over 40 tables, the detailed diagram offers to start from the most connected table; the Simple style draws everything.
 
 ## Rules
 

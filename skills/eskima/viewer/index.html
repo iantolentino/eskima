@@ -68,6 +68,19 @@
   .canvas-card .zoomv { min-width: 44px; text-align: center; color: var(--secondary); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
   .canvas-card .empty { position: absolute; inset: 0; align-content: center; }
 
+  /* overview: stats left, fix-first right, lists below in two columns */
+  .ov-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: stretch; margin-bottom: 12px; }
+  .ov-stats { grid-template-columns: 1fr 1fr; margin: 0; }
+  .ov-fix { margin: 0; }
+  .ov-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .ov-lists > .card { margin: 0; }
+  .ov-list { list-style: none; margin: 0; padding: 0 0 6px; }
+  .ov-list li { display: flex; align-items: center; gap: 10px; padding: 10px var(--gap); border-top: .5px solid var(--separator); cursor: pointer; }
+  .ov-list li:hover { background: var(--fill); }
+  .ov-list li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .ov-list .chev { color: var(--tertiary); }
+  @media (max-width: 1000px) { .ov-top, .ov-lists { grid-template-columns: 1fr; } }
+
   /* tree: real branches with connector lines */
   .tv, .tv ul { list-style: none; margin: 0; padding: 0; }
   .tv { padding: 14px var(--gap) 18px; overflow-x: auto; --branch: color-mix(in srgb, var(--tertiary) 80%, transparent); }
@@ -187,6 +200,7 @@ const LEVEL = {
 let src = '', docName = '', model = { tables: [] }, findings = [], inbound = new Map(), err = '';
 let page = 'home', mode = 'er', focus = '', depth = 1, zoom = null, seq = 0, level = 'all', onlyIssues = false;
 const query = { issues: '', sheet: '', tree: '' };
+let staged = null; // { text, name } picked or dropped, waiting for Analyze
 let selected = new Set(), result = null, dialect = 'postgres', drawerTable = null, undoFn = null;
 
 // ---------- data ----------
@@ -243,18 +257,13 @@ const noSchema = () => `${head(PAGES[page].title)}<div class="card"><div class="
 // ---------- pages ----------
 const VIEWS = {
   home() {
-    const crit = count(findings, 'critical');
     return head('Upload a schema') + `<p class="lead">See your database as a diagram, a tree or a spreadsheet, find the problems that will hurt later, and get an improved schema with the fixes you choose.</p>
-    ${has() ? `<div class="card"><div class="card-head"><h3>Current schema</h3><span>Saved in this browser</span></div>
-      <div class="kv-list"><div class="kv"><span>File</span><span>${esc(docName)}</span></div><div class="kv"><span>Tables</span><span>${model.tables.length}</span></div>
-      <div class="kv"><span>Issues</span><span>${findings.length ? `${crit} critical, ${count(findings, 'warning')} warnings, ${count(findings, 'info')} suggestions` : 'None'}</span></div></div>
-      <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn" data-act="go" data-p="issues">See issues</button><button class="btn primary" data-act="go" data-p="overview">Review schema</button></div></div>` : ''}
-    <div class="card"><div class="card-head"><h3>${has() ? 'Load a different schema' : 'Your schema file'}</h3><span>.sql or .json</span></div>
-      <div class="drop" data-act="open" role="button" tabindex="0"><i data-lucide="upload" class="ico"></i><b>Drop a file here, or click to choose one</b><span class="muted">MySQL, PostgreSQL, SQLite and SQL Server CREATE TABLE scripts, or Eskima JSON</span></div>
+    <div class="card"><div class="card-head"><h3>Your schema file</h3><span>.sql or .json</span></div>
+      <div class="drop" data-act="open" role="button" tabindex="0"><i data-lucide="${staged ? 'file-check-2' : 'upload'}" class="ico"></i><b>${staged ? esc(staged.name) : 'Drop a file here, or click to choose one'}</b><span class="muted">${staged ? 'Ready. Press Analyze schema, or click to choose another file.' : 'MySQL, PostgreSQL, SQLite and SQL Server CREATE TABLE scripts, or Eskima JSON'}</span></div>
       <div class="pad"><label class="muted" for="pasteBox" style="display:block;margin-bottom:6px;font-size:var(--fs-small);font-weight:500">Or paste it</label>
-        <textarea class="field code" id="pasteBox" style="min-height:140px" spellcheck="false" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL&#10;);"></textarea>
+        <textarea class="field code" id="pasteBox" style="min-height:140px" spellcheck="false" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL&#10;);">${esc(staged ? staged.text : '')}</textarea>
         ${err ? `<p class="form-error">This schema could not be read: ${esc(err)}. Check the SQL near that point and try again.</p>` : ''}
-        <div class="form-actions" style="margin-top:12px"><button class="btn primary" data-act="paste">Show my schema</button></div></div></div>
+        <div class="form-actions" style="margin-top:12px"><button class="btn" data-act="clear">Clear</button><button class="btn primary" data-act="analyze">Analyze schema</button></div></div></div>
     <div class="card"><div class="card-head"><h3>Need a schema to try?</h3><span>In the examples folder of this project</span></div>
       <table class="table log"><tbody>
         <tr><td style="width:1%"><span class="chip">Easy</span></td><td><code>examples/1-easy-blog.sql</code><span class="what-more">A personal blog, 4 tables, MySQL. A few beginner mistakes.</span></td></tr>
@@ -272,26 +281,28 @@ const VIEWS = {
       .sort((a, b) => count(b[1], 'critical') * 100 + count(b[1], 'warning') - count(a[1], 'critical') * 100 - count(a[1], 'warning')).slice(0, 8);
     const lonely = ts.length > 1 ? ts.filter(t => !degree(t)) : [];
     const autos = findings.filter(f => f.auto).length;
+    const row = (t, right) => `<li data-act="table" data-t="${esc(t.name)}"><b>${esc(t.name)}</b><span class="muted">${right}</span><span class="chev">›</span></li>`;
     return head('Overview') + `<p class="lead">A health check of ${esc(docName)}. Click any table to see its details.</p>
-    <div class="stat-grid">
+    <div class="ov-top"><div class="stat-grid ov-stats">
       <div class="stat"><span>Tables</span><b>${ts.length}</b><small>${ts.reduce((n, t) => n + t.columns.length, 0)} columns, ${ts.reduce((n, t) => n + t.fks.length, 0)} links</small><span class="meter"><span style="width:${ts.length ? Math.round((ts.length - flagged) / ts.length * 100) : 0}%"></span></span></div>
       <div class="stat"><span>Critical issues</span><b style="color:${c ? 'var(--red)' : 'var(--green)'}">${c}</b><small>${c ? 'Fix before going live' : 'Nothing will break data'}</small><span class="meter"><span style="width:${Math.min(100, c * 10)}%;background:var(--red)"></span></span></div>
       <div class="stat"><span>Warnings</span><b style="color:${w ? 'var(--orange)' : 'var(--green)'}">${w}</b><small>${i} suggestions as well</small><span class="meter"><span style="width:${Math.min(100, w * 5)}%;background:var(--orange)"></span></span></div>
       <div class="stat"><span>Fixable automatically</span><b>${autos}</b><small>of ${findings.length} issues</small><span class="meter"><span style="width:${findings.length ? autos / findings.length * 100 : 0}%"></span></span></div>
     </div>
-    <div class="card"><div class="card-head"><h3>Fix these first</h3><span>${c} critical</span></div>
+    <div class="card ov-fix"><div class="card-head"><h3>Fix these first</h3><span>${c} critical</span></div>
       ${c ? `<table class="table log"><tbody>${findings.filter(f => f.level === 'critical').slice(0, 6).map(f => `<tr><td style="width:1%">${chipFor(f.level)}</td><td>${esc(RULES[f.rule].title)}${f.column ? ` in <b>${esc(f.column)}</b>` : ''}<span class="what-more">${esc(f.msg)}</span></td><td class="when">${tchip(f.table)}</td></tr>`).join('')}</tbody></table>
         <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn primary" data-act="go" data-p="issues">Review and choose fixes</button></div>`
         : '<div class="empty good"><h3>No critical problems</h3><p>Nothing here will lose or corrupt data. Check the warnings next.</p></div>'}</div>
+    </div>
+    <div class="ov-lists">
     <div class="card"><div class="card-head"><h3>Tables needing attention</h3><span>${attention.length ? 'Most serious first' : 'All clear'}</span></div>
-      ${attention.length ? `<div class="table-wrap"><table class="table clickable"><thead><tr><th>Table</th><th class="r">Critical</th><th class="r">Warnings</th><th class="r opt-1">Columns</th><th></th></tr></thead><tbody>
-        ${attention.map(([t, fs]) => `<tr data-act="table" data-t="${esc(t.name)}"><th>${esc(t.name)}</th><td class="r">${count(fs, 'critical') || '–'}</td><td class="r">${count(fs, 'warning') || '–'}</td><td class="r opt-1">${t.columns.length}</td><td class="chev">›</td></tr>`).join('')}</tbody></table></div>`
+      ${attention.length ? `<ul class="ov-list">${attention.map(([t, fs]) => row(t, [count(fs, 'critical') && plural(count(fs, 'critical'), 'critical'), count(fs, 'warning') && plural(count(fs, 'warning'), 'warning')].filter(Boolean).join(', '))).join('')}</ul>`
         : '<div class="empty good"><h3>No tables need attention</h3><p>Only suggestions remain.</p></div>'}</div>
     <div class="card"><div class="card-head"><h3>Most connected tables</h3><span>The core of the system</span></div>
-      ${top.length ? `<div class="table-wrap"><table class="table clickable"><thead><tr><th>Table</th><th class="r">Points to</th><th class="r">Pointed to by</th><th></th></tr></thead><tbody>
-        ${top.map(t => `<tr data-act="table" data-t="${esc(t.name)}"><th>${esc(t.name)}</th><td class="r">${t.fks.length}</td><td class="r">${inbound.get(t.name).length}</td><td class="chev">›</td></tr>`).join('')}</tbody></table></div>`
+      ${top.length ? `<ul class="ov-list">${top.map(t => row(t, plural(degree(t), 'link'))).join('')}</ul>`
         : '<div class="empty"><h3>No links between tables</h3><p>None of the tables point to each other with a foreign key.</p></div>'}</div>
-    ${lonely.length ? `<div class="card"><div class="card-head"><h3>Not linked to anything</h3><span>${lonely.length}</span></div><p class="pad muted" style="margin:0">These tables have no links in or out. That is fine for logs and settings, and a missing relationship otherwise.</p><div class="pad chips" style="display:flex;flex-wrap:wrap;gap:6px">${lonely.slice(0, 30).map(t => tchip(t.name)).join('')}</div></div>` : ''}`;
+    ${lonely.length ? `<div class="card"><div class="card-head"><h3>Not linked to anything</h3><span>${lonely.length}</span></div><p class="pad muted" style="margin:0">No links in or out. Fine for logs and settings, a missing relationship otherwise.</p><ul class="ov-list">${lonely.slice(0, 30).map(t => row(t, plural(t.columns.length, 'column'))).join('')}</ul></div>` : ''}
+    </div>`;
   },
 
   diagram() {
@@ -710,7 +721,17 @@ const ACTIONS = {
     banner('Opened the improved schema', () => load(prev[0], prev[1]));
   },
   open: () => $('#file').click(),
-  paste: () => { const v = $('#pasteBox').value.trim(); if (v) load(v, 'Pasted schema'); else { $('#pasteBox').focus(); $('#pasteBox').setAttribute('aria-invalid', 'true'); } },
+  analyze: () => {
+    const v = $('#pasteBox').value.trim();
+    if (!v) { $('#pasteBox').focus(); $('#pasteBox').setAttribute('aria-invalid', 'true'); return; }
+    const name = staged && staged.text.trim() === v ? staged.name : 'Pasted schema';
+    staged = null; load(v, name);
+  },
+  clear: () => {
+    staged = null; err = ''; src = ''; docName = ''; model = { tables: [] }; findings = []; inbound = new Map(); selected = new Set(); result = null;
+    try { localStorage.removeItem('eskima.src'); localStorage.removeItem('eskima.name'); } catch {}
+    render();
+  },
   apply: () => { const prev = [src, docName]; load($('#rawSrc').value, docName, true); if (!err) banner('Applied your changes', () => load(prev[0], prev[1], true)); },
   theme: el => { localStorage.setItem('app.theme', el.dataset.theme); document.documentElement.dataset.theme = el.dataset.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : el.dataset.theme; render(); },
   forget: () => {
@@ -743,12 +764,13 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'spotQ') $('#spotResults .result')?.click();
 });
 $('#spotQ').oninput = spotResults;
-$('#file').onchange = async e => { const f = e.target.files[0]; if (f) load(await f.text(), f.name); e.target.value = ''; };
+const stage = async f => { staged = { text: await f.text(), name: f.name }; err = ''; page === 'home' ? render() : go('home'); };
+$('#file').onchange = async e => { const f = e.target.files[0]; if (f) await stage(f); e.target.value = ''; };
 let dragDepth = 0;
 addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
-addEventListener('drop', async e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) load(await f.text(), f.name); });
+addEventListener('drop', async e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) stage(f); });
 addEventListener('resize', () => zoom == null && applyZoom());
 
 page = PAGES[location.hash.slice(2)] ? location.hash.slice(2) : 'home';

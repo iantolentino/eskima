@@ -17,7 +17,7 @@ Both use the same rules, so they always give the same results.
 ## Use the website
 
 1. Open `skills/eskima/viewer/index.html` in your browser. Double-clicking the file works; no install or server is needed.
-2. On the **Upload** page, drop a `.sql` or `.json` file, choose one, or paste the SQL.
+2. On the **Upload** page, drop a `.sql` or `.json` file, choose one, or paste the SQL, then press **Analyze schema**. It opens the Overview. **Clear** empties the box and forgets the loaded schema.
 3. Look around, then fix:
 
 | Page | What you do there |

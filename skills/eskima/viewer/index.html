@@ -8,7 +8,7 @@
 <script>
   // pre-paint: apply the saved appearance before anything draws, so there is no flash
   (() => {
-    const p = localStorage.getItem('app.theme') || 'system';
+    const p = localStorage.getItem('app.theme') || 'dark';
     document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
   })();
 </script>
@@ -428,7 +428,7 @@ const VIEWS = {
   },
 
   settings() {
-    const cur = localStorage.getItem('app.theme') || 'system';
+    const cur = localStorage.getItem('app.theme') || 'dark';
     return head('Settings') + `<div class="card card-pad"><h3 style="margin:0 0 14px;font-size:var(--fs-title)">Appearance</h3>
       <div class="tiles" role="radiogroup" aria-label="Appearance">${['light', 'dark', 'system'].map(t => `<button class="tile" role="radio" aria-checked="${t === cur}" data-act="theme" data-theme="${t}"><span class="tile-art ${t}"><i></i><i></i><i></i></span><span class="tile-label">${t[0].toUpperCase() + t.slice(1)}</span></button>`).join('')}</div></div>
       ${has() ? `<div class="card"><button class="row-danger" data-act="forget">Remove the saved schema from this browser</button></div>` : ''}`;

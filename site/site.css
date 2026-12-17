@@ -247,3 +247,12 @@ footer .mark { width: 22px; height: 22px; }
 .steps .card { padding-top: 0; }
 .stat .db-body b { margin-top: 2px; }
 .rules .db-body > p { min-height: 44px; }
+
+/* ER links from the hero table to the tables below */
+.er-links { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: visible; }
+.er-line { fill: none; stroke: var(--tint); stroke-width: 1.6; stroke-dasharray: 6 7; opacity: .55; animation: er-flow 1s linear infinite; }
+.er-end { fill: var(--surface); stroke: var(--tint); stroke-width: 2; }
+.er-dot { fill: var(--tint); filter: drop-shadow(0 0 4px var(--tint)); }
+.hero .wrap, .db, section h2 { position: relative; z-index: 2; }
+@keyframes er-flow { to { stroke-dashoffset: -13; } }
+@media (prefers-reduced-motion: reduce) { .er-line { animation: none; } }

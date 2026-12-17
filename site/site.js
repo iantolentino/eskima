@@ -85,3 +85,35 @@ addEventListener('touchmove', () => (picked = null), { passive: true });
 addEventListener('keydown', () => (picked = null));
 addEventListener('scroll', onScroll, { passive: true });
 onScroll();
+
+// ER links from the hero's live-audit table down to the tables in the next section, with data flowing along them.
+// Redrawn on scroll and resize because the card drifts (parallax) and the layout reflows.
+addEventListener('DOMContentLoaded', () => {
+  const from = document.querySelector('.hero .console'), to = [...document.querySelectorAll('#numbers .card')];
+  if (!from || !to.length) return;
+  const NS = 'http://www.w3.org/2000/svg', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.classList.add('er-links'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = to.map((_, i) => `<path id="erl${i}" class="er-line"/><circle class="er-end" r="4"/>` +
+    (still ? '' : `<circle class="er-dot" r="3"><animateMotion dur="${2.4 + i * .35}s" begin="${i * .4}s" repeatCount="indefinite"><mpath href="#erl${i}"/></animateMotion></circle>`)).join('') + '<circle class="er-end er-start" r="5"/>';
+  document.body.append(svg);
+  const paths = svg.querySelectorAll('.er-line'), ends = svg.querySelectorAll('.er-end:not(.er-start)'), start = svg.querySelector('.er-start');
+  let queued = false;
+  const draw = () => {
+    queued = false;
+    const doc = document.documentElement, f = from.getBoundingClientRect(), x1 = f.left + f.width / 2, y1 = f.bottom + scrollY;
+    svg.setAttribute('width', doc.scrollWidth); svg.setAttribute('height', doc.scrollHeight);
+    start.setAttribute('cx', x1); start.setAttribute('cy', y1);
+    to.forEach((c, i) => {
+      const r = c.getBoundingClientRect(), x2 = r.left + r.width / 2, y2 = r.top + scrollY, m = (y1 + y2) / 2;
+      paths[i].setAttribute('d', `M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`);
+      ends[i].setAttribute('cx', x2); ends[i].setAttribute('cy', y2);
+    });
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  new ResizeObserver(queue).observe(document.body);
+  setInterval(queue, 500); // cards slide in with GSAP; keep the ends attached while they move
+  draw();
+});

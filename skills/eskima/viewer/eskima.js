@@ -147,7 +147,7 @@
     'float-money': { level: 'critical', title: 'Money stored as a floating-point number', checks: 'A money-like column (price, amount, total, cost, balance, fee, tax…) is FLOAT, DOUBLE or REAL.', why: 'Floating-point numbers cannot store most decimals exactly, so totals drift by fractions of a cent and reports stop matching.', auto: 'Changes the type to DECIMAL / NUMERIC(19,4).' },
     'date-as-string': { level: 'critical', title: 'Date stored as text', checks: 'A date-like column (…_at, …_date, birthday) is CHAR, VARCHAR or TEXT.', why: 'Nothing stops invalid dates, sorting is alphabetical, date maths and time zones are impossible, and range queries cannot use indexes.', auto: 'Changes the type to DATE or TIMESTAMPTZ / DATETIME and converts the values.' },
     'int-primary-key': { level: 'warning', title: 'ID column will run out of numbers', checks: 'An auto-increment primary key is INT, SMALLINT or similar instead of BIGINT.', why: 'A 32-bit key stops at about 2.1 billion. Busy tables reach that, and widening the key later means rewriting the table and every table that links to it.', auto: 'Widens the key and every column that links to it to BIGINT.' },
-    'fk-not-indexed': { level: 'warning', title: 'Link column has no index', checks: 'A foreign key column is not the first column of any index.', why: 'Joins and parent deletes scan the whole child table. PostgreSQL and SQL Server do not create these indexes for you.', auto: 'Creates an index on the column.' },
+    'fk-not-indexed': { level: 'warning', title: 'Link column has no index', checks: 'A foreign key column is not the first column of any index (skipped for MySQL, which indexes foreign keys itself).', why: 'Joins and parent deletes scan the whole child table. PostgreSQL and SQL Server do not create these indexes for you.', auto: 'Creates an index on the column.' },
     'implicit-relation': { level: 'warning', title: 'Looks like a link but is not enforced', checks: 'A column named …_id has no FOREIGN KEY.', why: 'Rows can point at records that do not exist, and orphans pile up when parents are deleted.', auto: 'Adds the FOREIGN KEY when the target table can be found by name.' },
     'multi-value-column': { level: 'warning', title: 'List of values in one column', checks: 'A column named …_ids or …_list stores several values as text or JSON.', why: 'No integrity, no index, and every query has to split strings. It breaks first normal form.', auto: '' },
     'reserved-word': { level: 'warning', title: 'Name is a reserved SQL word', checks: 'A table or column is named user, order, group, key and similar.', why: 'Every query must quote the name, and tools and ORMs break on it.', auto: '' },
@@ -177,7 +177,8 @@
     return tables.find(t => names.includes(shortName(t.name).toLowerCase()) && t.pk.length === 1);
   }
 
-  function audit({ tables }) {
+  // dialect 'mysql' skips fk-not-indexed: InnoDB creates an index for every foreign key itself.
+  function audit({ tables }, dialect) {
     const out = [];
     const add = (rule, table, column, msg, fix = '', auto = false) =>
       out.push({ id: `${rule}|${table}|${column}`, level: RULES[rule].level, rule, table, column, msg, fix, auto: !!auto });
@@ -215,7 +216,7 @@
           else if (c && canon(c.type) !== canon(rc.type))
             add('fk-type-mismatch', T, cn, `${cn} is ${c.type} but ${f.ref}.${rc.name} is ${rc.type}: FK creation fails on MySQL and joins skip indexes.`, `Make ${cn} the same type as ${f.ref}.${rc.name} (${rc.type}).`, true);
         });
-        if (!leads(t, f.cols))
+        if (dialect !== 'mysql' && !leads(t, f.cols))
           add('fk-not-indexed', T, cols, `Foreign key (${cols}) has no index: joins and ON DELETE checks on ${f.ref} do full scans (PostgreSQL does not auto-index FKs).`, `CREATE INDEX idx_${shortName(T)}_${f.cols.join('_')} ON ${T} (${cols});`, true);
         if (!f.onDelete) add('fk-no-on-delete', T, cols, `No ON DELETE rule for → ${f.ref}: decide explicitly (RESTRICT, CASCADE, SET NULL).`);
       }
@@ -239,7 +240,8 @@
         if (b === 'enum') add('enum-type', T, n, 'ENUM: adding values needs a schema migration (table rewrite on some engines).', 'For values that will grow, use a lookup table + FK; keep ENUM/CHECK only for fixed sets.');
         if (b === 'timestamp' && !/\bwith time zone/i.test(c.type))
           add('timestamp-type', T, n, 'TIMESTAMP: MySQL stops at 2038-01-19; PostgreSQL "timestamp" has no time zone.', 'MySQL: DATETIME storing UTC. PostgreSQL: TIMESTAMPTZ.', true);
-        if (/^(email|username|slug|sku)$/i.test(n) && !leads(t, [n]))
+        // unique per tenant, e.g. UNIQUE (organization_id, email), counts as unique
+        if (/^(email|username|slug|sku)$/i.test(n) && ![t.pk, ...t.indexes.filter(i => i.unique).map(i => i.cols)].some(ix => ix.some(c => c.toLowerCase() === n.toLowerCase())))
           add('likely-unique', T, n, `${n} is usually unique but has no unique index: duplicates will creep in.`, `CREATE UNIQUE INDEX uq_${shortName(T)}_${n} ON ${T} (${n});`, true);
       }
       if (RESERVED.has(shortName(T).toLowerCase())) add('reserved-word', T, '', `Table name "${T}" is a reserved word: every query must quote it.`, 'Rename (e.g. users, orders, groups).');
@@ -365,7 +367,7 @@
       '',
       ...steps.map(({ finding: f, sql }) => `-- [${f.level}] ${f.table}${f.column ? '.' + f.column : ''}: ${RULES[f.rule].title}\n${sql.join('\n')}\n`),
     ].join('\n');
-    const after = schema ? audit(parse(schema)) : null;
+    const after = schema ? audit(parse(schema), dialect) : null;
     return { dialect, migration, schema, steps, after };
   }
 
@@ -383,7 +385,7 @@
   --fix writes <name>.migration.sql and <name>.improved.sql with the selected automatic fixes.`);
       process.exit(2);
     }
-    const text = fs.readFileSync(file, 'utf8'), model = parse(text), findings = audit(model);
+    const text = fs.readFileSync(file, 'utf8'), model = parse(text), findings = audit(model, opt('dialect') || dialectOf(text));
     const n = (fs_, l) => fs_.filter(f => f.level === l).length;
     const fix = opt('fix');
     if (fix) {

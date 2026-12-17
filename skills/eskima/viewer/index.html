@@ -68,19 +68,38 @@
   .canvas-card .zoomv { min-width: 44px; text-align: center; color: var(--secondary); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
   .canvas-card .empty { position: absolute; inset: 0; align-content: center; }
 
-  .tree details { margin: 0; }
-  .tree summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px var(--gap); cursor: pointer; list-style: none; }
-  .tree summary::-webkit-details-marker { display: none; }
-  .tree summary::before { content: ""; width: 7px; height: 7px; margin-right: 2px; border-right: 1.6px solid var(--secondary); border-bottom: 1.6px solid var(--secondary); transform: rotate(-45deg); transition: transform .2s var(--ease-out); }
-  .tree details[open] > summary::before { transform: rotate(45deg); }
-  .tree summary:hover { background: rgba(120,120,128,.06); }
-  .tree > details + details { border-top: .5px solid var(--separator); }
-  .tree .sub { margin: 0 var(--gap) 10px 26px; padding-left: 14px; border-left: 1.5px solid var(--separator); }
-  .tree .sub summary { padding: 6px 8px; border-radius: var(--radius-sm); }
-  .tree h4 { margin: 12px 0 4px; color: var(--secondary); font-size: var(--fs-small); font-weight: 600; }
-  .tree .col { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
-  .tree .note { padding: 4px 8px; color: var(--secondary); }
+  /* tree: real branches with connector lines */
+  .tv, .tv ul { list-style: none; margin: 0; padding: 0; }
+  .tv { padding: 14px var(--gap) 18px; overflow-x: auto; --branch: color-mix(in srgb, var(--tertiary) 80%, transparent); }
+  .tv ul { margin-left: 14px; }
+  .tv ul > li { position: relative; padding: 2px 0 2px 22px; }
+  .tv ul > li::before { content: ""; position: absolute; left: 0; top: 0; width: 18px; height: 22px; border-left: 1.5px solid var(--branch); border-bottom: 1.5px solid var(--branch); border-bottom-left-radius: 8px; }
+  .tv ul > li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 22px; bottom: 0; border-left: 1.5px solid var(--branch); }
+  .tv li:not(.open) > ul { display: none; }
+  .tn { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 40px; padding: 4px 12px 4px 4px; border-radius: 10px; cursor: default; }
+  .tn.can { cursor: pointer; }
+  .tn.can:hover { background: var(--fill); }
+  .tv-root > .tn, .tv-table > .tn { background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--separator); }
+  .tv-root > .tn { font-size: var(--fs-strong); }
+  .tv-group > .tn { min-height: 32px; color: var(--secondary); font-weight: 600; }
+  .tv-leaf > .tn { min-height: 30px; padding-left: 0; }
+  .tt { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; }
+  .caret { width: 7px; height: 7px; border-right: 1.7px solid var(--secondary); border-bottom: 1.7px solid var(--secondary); transform: rotate(-45deg); transition: transform .2s var(--ease-out); }
+  .open > .tn .caret { transform: rotate(45deg); }
+  .tn .ico { width: 16px; height: 16px; color: var(--tint); }
+  .tn .meta { color: var(--secondary); font-weight: 400; }
+  .tn .via { color: var(--secondary); font-size: var(--fs-small); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: -8px 0 16px; color: var(--secondary); font-size: var(--fs-small); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
 
+  /* spreadsheet: one sheet per table */
+  .colsheet { table-layout: fixed; }
+  .colsheet td, .colsheet th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .colsheet th:nth-child(1) { width: 44px; } .colsheet th:nth-child(2) { width: 18%; } .colsheet th:nth-child(3) { width: 15%; }
+  .colsheet th:nth-child(4) { width: 92px; } .colsheet th:nth-child(5) { width: 118px; } .colsheet th:nth-child(6) { width: 17%; } .colsheet th:nth-child(7) { width: 9%; }
+  .colsheet td:last-child { white-space: normal; }
+  .colsheet .rn { width: 1%; color: var(--tertiary); text-align: right; font-variant-numeric: tabular-nums; }
+  .colsheet .cname { font: 600 12.5px ui-monospace, Consolas, monospace; }
   .table .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .table td.wrap { white-space: normal; min-width: 200px; }
   .table td.code { font: 12px ui-monospace, Consolas, monospace; }
@@ -139,70 +158,6 @@
 <div class="banner" id="banner" role="status"><span id="bannerText"></span><button data-act="undo">Undo</button></div>
 <input type="file" id="file" accept=".sql,.ddl,.json,.txt" hidden>
 
-<script type="text/plain" id="sampleSql">
--- Sample: a small shop with a few deliberate problems for the review
-CREATE TABLE users (
-  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  full_name VARCHAR(200) NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE addresses (
-  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  line1 VARCHAR(255) NOT NULL,
-  city VARCHAR(120) NOT NULL,
-  country_code CHAR(2) NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX idx_addresses_user_id ON addresses (user_id);
-CREATE TABLE categories (
-  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  parent_id BIGINT REFERENCES categories(id) ON DELETE SET NULL,
-  name VARCHAR(120) NOT NULL,
-  slug VARCHAR(120) NOT NULL
-);
-CREATE TABLE products (
-  id SERIAL PRIMARY KEY,
-  category_id BIGINT REFERENCES categories(id),
-  sku VARCHAR(64) NOT NULL,
-  name VARCHAR(255) NOT NULL,
-  price FLOAT NOT NULL,
-  tag_ids TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE orders (
-  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id INT NOT NULL REFERENCES users(id),
-  shipping_address_id BIGINT REFERENCES addresses(id),
-  status VARCHAR(20) NOT NULL DEFAULT 'pending',
-  total NUMERIC(19,4) NOT NULL,
-  placed_at VARCHAR(30),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE order_items (
-  order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  product_id INT NOT NULL REFERENCES products(id),
-  qty INT NOT NULL CHECK (qty > 0),
-  unit_price NUMERIC(19,4) NOT NULL,
-  PRIMARY KEY (order_id, product_id)
-);
-CREATE TABLE payments (
-  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  order_id BIGINT NOT NULL REFERENCES orders(id),
-  provider_ref VARCHAR(100) NOT NULL,
-  amount NUMERIC(19,4) NOT NULL,
-  coupon_id BIGINT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE audit_log (
-  action VARCHAR(50),
-  payload JSONB,
-  "user" VARCHAR(100)
-);
-</script>
-
 <script>
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -236,7 +191,7 @@ let selected = new Set(), result = null, dialect = 'postgres', drawerTable = nul
 
 // ---------- data ----------
 function load(text, name, stay) {
-  try { model = Eskima.parse(text); findings = Eskima.audit(model); err = ''; }
+  try { model = Eskima.parse(text); findings = Eskima.audit(model, Eskima.dialectOf(text)); err = ''; }
   catch (e) { err = e.message; return render(); }
   src = text; docName = name || 'Pasted schema';
   inbound = new Map(model.tables.map(t => [t.name, []]));
@@ -282,8 +237,8 @@ function renderNav() {
 
 const head = (title, badge, tools = '') => `<div class="page-head"><h2>${title}${badge != null ? `<span class="count-badge">${badge}</span>` : ''}</h2>${tools}</div>`;
 const noSchema = () => `${head(PAGES[page].title)}<div class="card"><div class="empty"><h3>No schema loaded</h3>
-  <p>Upload a .sql or .json file, paste a schema, or try the sample to see this page.</p>
-  <div class="empty-actions"><button class="btn" data-act="sample">Try the sample</button><button class="btn primary" data-act="go" data-p="home">Upload a schema</button></div></div></div>`;
+  <p>Upload a .sql or .json file, or paste a schema, to see this page.</p>
+  <div class="empty-actions"><button class="btn primary" data-act="go" data-p="home">Upload a schema</button></div></div></div>`;
 
 // ---------- pages ----------
 const VIEWS = {
@@ -299,7 +254,13 @@ const VIEWS = {
       <div class="pad"><label class="muted" for="pasteBox" style="display:block;margin-bottom:6px;font-size:var(--fs-small);font-weight:500">Or paste it</label>
         <textarea class="field code" id="pasteBox" style="min-height:140px" spellcheck="false" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL&#10;);"></textarea>
         ${err ? `<p class="form-error">This schema could not be read: ${esc(err)}. Check the SQL near that point and try again.</p>` : ''}
-        <div class="form-actions" style="margin-top:12px"><button class="btn" data-act="sample">Try the sample</button><button class="btn primary" data-act="paste">Show my schema</button></div></div></div>
+        <div class="form-actions" style="margin-top:12px"><button class="btn primary" data-act="paste">Show my schema</button></div></div></div>
+    <div class="card"><div class="card-head"><h3>Need a schema to try?</h3><span>In the examples folder of this project</span></div>
+      <table class="table log"><tbody>
+        <tr><td style="width:1%"><span class="chip">Easy</span></td><td><code>examples/1-easy-blog.sql</code><span class="what-more">A personal blog, 4 tables, MySQL. A few beginner mistakes.</span></td></tr>
+        <tr><td><span class="chip">MVP</span></td><td><code>examples/2-mvp-shop.sql</code><span class="what-more">An online shop at launch, 8 tables, PostgreSQL. Shortcuts taken under time pressure.</span></td></tr>
+        <tr><td><span class="chip">Scalable</span></td><td><code>examples/3-scalable-saas.sql</code><span class="what-more">A multi-tenant business platform, 49 tables, PostgreSQL. Built to grow, with a few small issues left in.</span></td></tr>
+      </tbody></table></div>
     <p class="muted">Your schema never leaves this browser. <a href="#/how" class="link-chip" style="text-decoration:none">How it works</a></p>`;
   },
 
@@ -344,20 +305,21 @@ const VIEWS = {
   },
 
   tree() {
-    const q = query.tree.toLowerCase();
-    const n = focus ? 1 : model.tables.filter(t => t.name.toLowerCase().includes(q)).length;
-    return head('Tree', n, `<input class="field" type="search" id="treeQ" placeholder="Filter tables" aria-label="Filter tables" value="${esc(query.tree)}">
-      <span class="push"></span><button class="btn" data-act="collapse">Close all</button><button class="btn" data-act="expand">Open all</button>`)
-      + `<p class="lead">Open a table to see its columns, the tables it points to (parents) and the tables that point to it (children). Keep opening to follow the chain as far as you need.</p>
-      <div class="card tree" id="tree"></div>`;
+    return head('Tree', null, `<select class="field" id="treeRoot" aria-label="Start the tree from"><option value="">Whole schema</option>${model.tables.map(t => `<option ${t.name === focus ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+      ${focus ? '' : `<input class="field" type="search" id="treeQ" placeholder="Filter tables" aria-label="Filter tables" value="${esc(query.tree)}">`}
+      <span class="push"></span><button class="btn" data-act="collapse">Close all</button><button class="btn" data-act="expand">Open all tables</button>`)
+      + `<p class="lead">${focus ? `The tree starts at <b>${esc(focus)}</b>.` : 'The schema is the root and every table is a branch.'} Click a row to open or close it. Under each table you find its columns, the tables it points to and the tables that point to it, so you can follow the links as deep as you need.</p>
+      <div class="legend"><span><i data-lucide="table-2" class="ico" style="color:var(--tint)"></i>Table</span><span><span class="chip strong">Primary key</span>identifies each row</span><span><span class="chip tint">Links to</span>points to another table</span><span><span class="chip">Optional</span>can be empty</span></div>
+      <div class="card"><ul class="tv" id="tree"></ul></div>`;
   },
 
   sheet() {
-    return head('Spreadsheet', sheetRows().length, `<input class="field" type="search" id="sheetQ" placeholder="Filter rows" aria-label="Filter rows" value="${esc(query.sheet)}">
-      <label class="muted" style="display:flex;align-items:center;gap:8px"><input type="checkbox" class="toggle" id="onlyIssues" ${onlyIssues ? 'checked' : ''}>Only rows with issues</label>
-      <span class="push"></span><button class="btn" data-act="xcsv"><i data-lucide="download" class="ico"></i>Download CSV</button>`)
-      + `<p class="lead">Every column of every table, one per row. Hover a heading to see what it means.</p>
-      <div class="card"><div class="table-wrap"><table class="table"><thead><tr>${SHEET.map(([h, tip], i) => `<th title="${tip}" class="${i === 6 ? 'opt-1' : ''}">${h}</th>`).join('')}</tr></thead><tbody id="sheetBody"></tbody></table></div><p class="table-note" id="sheetNote"></p></div>`;
+    return head('Spreadsheet', null, `<select class="field" id="sheetTable" aria-label="Show table"><option value="">All tables</option>${model.tables.map(t => `<option ${t.name === focus ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+      <input class="field" type="search" id="sheetQ" placeholder="Find a column or type" aria-label="Find a column or type" value="${esc(query.sheet)}">
+      <label class="muted" style="display:flex;align-items:center;gap:8px"><input type="checkbox" class="toggle" id="onlyIssues" ${onlyIssues ? 'checked' : ''}>Only columns with issues</label>
+      <span class="push"></span><button class="btn" data-act="xcsv"><i data-lucide="download" class="ico"></i>Download for Excel</button>`)
+      + `<p class="lead">One sheet per table, like tabs in Excel. Each row is one column of that table: its type, whether it must have a value, whether it is a key, which table it links to, and any problem found.</p>
+      <div id="sheetBody"></div>`;
   },
 
   issues() {
@@ -446,20 +408,43 @@ const VIEWS = {
 const AFTER = {
   diagram: drawDiagram,
   tree() {
-    const q = query.tree.toLowerCase(), tree = $('#tree');
-    const roots = focus ? [tableOf(focus)] : model.tables.filter(t => t.name.toLowerCase().includes(q));
-    roots.forEach(t => tree.append(treeNode(t, [])));
-    if (!roots.length) tree.innerHTML = '<div class="empty"><h3>No table matches</h3><p>Try a shorter name.</p></div>';
-    if (focus) tree.querySelector('details').open = true;
-    $('#treeQ').oninput = e => { query.tree = e.target.value; focus = ''; tree.innerHTML = ''; AFTER.tree(); };
+    const tree = $('#tree'), q = query.tree.toLowerCase();
+    if (focus && tableOf(focus)) tree.append(tableNode(tableOf(focus), [], '', true));
+    else {
+      const ts = model.tables.filter(t => t.name.toLowerCase().includes(q));
+      tree.append(tnode({ kind: 'root', open: true, html: `<i data-lucide="database" class="ico"></i><b>${esc(docName)}</b><span class="meta">${ts.length === model.tables.length ? plural(ts.length, 'table') : `${ts.length} of ${plural(model.tables.length, 'table')}`}</span>`,
+        build: ul => ts.length ? ts.forEach(t => ul.append(tableNode(t, []))) : ul.append(tnode({ kind: 'leaf', html: '<span class="meta">No table matches the filter</span>' })) }));
+    }
+    icons();
+    $('#treeRoot').onchange = e => { focus = e.target.value; render(); };
+    const tq = $('#treeQ');
+    if (tq) tq.oninput = () => { query.tree = tq.value; tree.innerHTML = ''; AFTER.tree(); };
   },
   sheet() {
     const draw = () => {
-      const q = query.sheet.toLowerCase(), rows = sheetRows(), shown = rows.filter(r => (!onlyIssues || r.fs.length) && r.cells.join(' ').toLowerCase().includes(q));
-      $('#sheetBody').innerHTML = shown.map(r => `<tr><th>${tchip(r.cells[0])}</th><td class="code">${esc(r.cells[1])}</td><td>${esc(r.cells[2])}</td><td>${r.cells[3]}</td><td>${r.cells[4] ? '<span class="chip strong">PK</span>' : ''}</td><td>${esc(r.cells[5])}</td><td class="opt-1">${esc(r.cells[6])}</td><td>${r.cells[7]}</td><td class="wrap"><span class="chips">${r.fs.map(f => `<span class="chip ${LEVEL[f.level].chip}" title="${esc(f.msg)}">${esc(RULES[f.rule].title)}</span>`).join('')}</span></td></tr>`).join('')
-        || `<tr><td colspan="9"><div class="empty"><h3>No rows match</h3><p>Clear the filter to see every column.</p></div></td></tr>`;
-      $('#sheetNote').textContent = `Showing ${shown.length} of ${rows.length} columns`;
+      const q = query.sheet.toLowerCase(), only = $('#sheetTable').value;
+      let shown = 0, total = 0;
+      const html = model.tables.filter(t => !only || t.name === only).map(t => {
+        const rows = sheetRows(t);
+        total += rows.length;
+        const keep = rows.filter(r => (!onlyIssues || r.fs.length) && `${r.c.name} ${r.c.type} ${r.link}`.toLowerCase().includes(q));
+        shown += keep.length;
+        if (!keep.length) return '';
+        const fs = issuesOf(t.name);
+        return `<div class="card"><div class="card-head"><h3>${esc(t.name)}</h3><span>${plural(t.columns.length, 'column')}${fs.length ? ' · ' + plural(fs.length, 'issue') : ''} <button class="link-chip" data-act="table" data-t="${esc(t.name)}">Details</button></span></div>
+          <div class="table-wrap"><table class="table colsheet"><thead><tr><th class="rn">#</th><th>Column</th><th>Type</th><th>Value</th><th>Key</th><th>Links to</th><th class="opt-1">Default</th><th>Issues</th></tr></thead><tbody>
+          ${keep.map(r => `<tr><td class="rn">${r.n}</td><td class="cname">${esc(r.c.name)}</td><td>${esc(r.c.type)}</td>
+            <td>${r.c.nullable ? '<span class="muted">Optional</span>' : 'Required'}</td>
+            <td>${r.c.pk ? '<span class="chip strong">Primary key</span>' : r.unique ? '<span class="chip ok">Unique</span>' : ''}</td>
+            <td>${r.f ? (r.f.missing ? `<span class="chip bad">${esc(r.link)} (missing)</span>` : `<button class="link-chip" data-act="table" data-t="${esc(r.f.ref)}">${esc(r.link)}</button>`) : ''}</td>
+            <td class="opt-1 muted">${esc(r.c.default)}</td>
+            <td><span class="chips" style="display:flex;flex-wrap:wrap;gap:4px">${r.fs.map(f => `<span class="chip ${LEVEL[f.level].chip}" title="${esc(f.msg)}">${esc(RULES[f.rule].title)}</span>`).join('')}</span></td></tr>`).join('')}
+          </tbody></table></div></div>`;
+      }).join('');
+      $('#sheetBody').innerHTML = html || '<div class="card"><div class="empty"><h3>No columns match</h3><p>Clear the search or switch off "Only columns with issues".</p></div></div>';
+      $('#sheetBody').insertAdjacentHTML('beforeend', `<p class="muted">Showing ${shown} of ${plural(total, 'column')}.</p>`);
     };
+    $('#sheetTable').onchange = e => { focus = e.target.value; draw(); };
     $('#sheetQ').oninput = e => { query.sheet = e.target.value; draw(); };
     $('#onlyIssues').onchange = e => { onlyIssues = e.target.checked; draw(); };
     draw();
@@ -588,44 +573,59 @@ function colChips(c, t) {
     + (c.nullable ? '<span class="chip" title="Can be empty (NULL)">Optional</span>' : '');
 }
 const issueChips = fs => ['critical', 'warning', 'info'].filter(l => count(fs, l)).map(l => `<span class="chip ${LEVEL[l].chip}">${count(fs, l)} ${LEVEL[l].label.toLowerCase()}</span>`).join('');
-function treeNode(t, path, label = '') {
-  const d = document.createElement('details'), inn = inbound.get(t.name) || [];
-  d.innerHTML = `<summary>${label ? `<span class="muted">${label}</span>` : ''}<b>${esc(t.name)}</b><span class="muted">${plural(t.columns.length, 'column')} · ${t.fks.length} parent · ${inn.length} child</span>${issueChips(issuesOf(t.name))}</summary>`;
-  d.addEventListener('toggle', () => { // lazy: big schemas only build what you open
-    if (!d.open || d.dataset.done) return;
-    d.dataset.done = 1;
-    const sub = document.createElement('div');
-    sub.className = 'sub';
-    sub.innerHTML = '<h4>Columns</h4>' + t.columns.map(c => `<div class="col"><code>${esc(c.name)}</code><span class="muted">${esc(c.type)}${c.default ? ' · default ' + esc(c.default) : ''}</span>${colChips(c, t)}</div>`).join('');
-    const rel = (title, items) => {
-      if (!items.length) return;
-      sub.insertAdjacentHTML('beforeend', `<h4>${title}</h4>`);
-      for (const [lbl, target, name] of items) {
-        if (!target || path.includes(target.name)) sub.insertAdjacentHTML('beforeend', `<div class="note">${lbl} <b>${esc(name)}</b> ${target ? '(already shown above)' : '(this table does not exist)'}</div>`);
-        else sub.append(treeNode(target, [...path, t.name], lbl));
-      }
+// A tree node: a row that opens to show children built on first open (so huge schemas stay fast).
+function tnode({ kind, html, build, open }) {
+  const li = document.createElement('li');
+  li.className = 'tv-' + kind;
+  li.innerHTML = `<div class="tn ${build ? 'can' : ''}">${build ? '<button class="tt" aria-expanded="false" aria-label="Open or close"><span class="caret"></span></button>' : ''}${html}</div>`;
+  if (build) {
+    li.toggle = on => {
+      on ??= !li.classList.contains('open');
+      if (on && !li.querySelector(':scope > ul')) { const ul = document.createElement('ul'); build(ul); li.append(ul); icons(); }
+      li.classList.toggle('open', on);
+      li.querySelector('.tt').setAttribute('aria-expanded', on);
     };
-    rel('Points to (parents)', t.fks.map(f => [`via ${esc(f.cols.join(', '))} to`, f.missing ? null : tableOf(f.ref), f.ref]));
-    rel('Pointed to by (children)', inn.map(({ t: c, f }) => [`via ${esc(f.cols.join(', '))} from`, c, c.name]));
-    if (t.indexes.length) sub.insertAdjacentHTML('beforeend', '<h4>Indexes</h4>' + t.indexes.map(i => `<div class="col">${i.unique ? '<span class="chip ok">Unique</span>' : ''}<code>${esc(i.cols.join(', '))}</code></div>`).join(''));
-    const fs = issuesOf(t.name);
-    if (fs.length) sub.insertAdjacentHTML('beforeend', '<h4>Issues</h4>' + fs.map(f => `<div class="col">${chipFor(f.level)}${esc(RULES[f.rule].title)}${f.column ? ` <code>${esc(f.column)}</code>` : ''}</div>`).join(''));
-    d.append(sub);
-  });
-  return d;
+    li.firstChild.addEventListener('click', e => { if (!e.target.closest('[data-act]')) li.toggle(); });
+    if (open) li.toggle(true);
+  }
+  return li;
+}
+function colLeaf(c, t) {
+  const f = t.fks.find(x => x.cols.includes(c.name));
+  const fs = issuesOf(t.name).filter(x => x.column.split(', ').includes(c.name));
+  return `<code><b>${esc(c.name)}</b></code><span class="meta">${esc(c.type)}</span>`
+    + (c.pk ? '<span class="chip strong">Primary key</span>' : '')
+    + (f ? `<span class="chip tint">Links to ${esc(f.ref)}</span>` : '')
+    + (t.indexes.some(i => i.unique && i.cols.length === 1 && i.cols[0] === c.name) ? '<span class="chip ok">Unique</span>' : '')
+    + (c.nullable && !c.pk ? '<span class="chip">Optional</span>' : '')
+    + fs.map(x => `<span class="chip ${LEVEL[x.level].chip}" title="${esc(x.msg)}">${esc(RULES[x.rule].title)}</span>`).join('');
+}
+function tableNode(t, path, via = '', open = false) {
+  const inn = inbound.get(t.name) || [], fs = issuesOf(t.name);
+  const branch = (title, meta, build, openIt) => tnode({ kind: 'group', open: openIt, html: `<span>${title}</span><span class="meta">${meta}</span>`, build });
+  const link = (label, name, target) => target && target !== t && !path.includes(name)
+    ? tableNode(target, [...path, t.name], label)
+    : tnode({ kind: 'leaf', html: `<span class="via">${label}</span><b>${esc(name)}</b><span class="meta">${!target ? 'not in this schema' : target === t ? 'this same table' : 'already open above'}</span>` });
+  return tnode({ kind: 'table', open,
+    html: `${via ? `<span class="via">${via}</span>` : ''}<i data-lucide="table-2" class="ico"></i><b>${esc(t.name)}</b><span class="meta">${plural(t.columns.length, 'column')}</span>${issueChips(fs)}<button class="link-chip" data-act="table" data-t="${esc(t.name)}">Details</button>`,
+    build: ul => {
+      ul.append(branch('Columns', t.columns.length, u => t.columns.forEach(c => u.append(tnode({ kind: 'leaf', html: colLeaf(c, t) }))), true));
+      if (t.fks.length) ul.append(branch('Points to', plural(t.fks.length, 'parent table'), u => t.fks.forEach(f => u.append(link(`via ${esc(f.cols.join(', '))}`, f.ref, f.missing ? null : tableOf(f.ref))))));
+      if (inn.length) ul.append(branch('Pointed to by', plural(inn.length, 'child table'), u => inn.forEach(({ t: c, f }) => u.append(link(`via ${esc(f.cols.join(', '))}`, c.name, c)))));
+      if (fs.length) ul.append(branch('Issues', fs.length, u => fs.forEach(f => u.append(tnode({ kind: 'leaf', html: `${chipFor(f.level)}<span>${esc(RULES[f.rule].title)}</span>${f.column ? `<code>${esc(f.column)}</code>` : ''}` })))));
+    } });
 }
 
 // ---------- spreadsheet ----------
-const SHEET = [['Table', 'The table this column belongs to'], ['Column', 'Column name'], ['Type', 'Data type'], ['Required', 'Yes means it must always have a value (NOT NULL)'],
-  ['Key', 'PK means primary key: it identifies the row'], ['Links to', 'The table and column this value points to (foreign key)'], ['Default', 'Value used when none is given'],
-  ['Indexed', 'Yes means searching by this column is fast'], ['Issues', 'Problems found on this column']];
-function sheetRows() {
-  return model.tables.flatMap(t => t.columns.map(c => {
+const SHEET = ['Table', 'Column', 'Type', 'Required', 'Primary key', 'Unique', 'Links to', 'Default', 'Issues'];
+function sheetRows(t) {
+  return t.columns.map((c, i) => {
     const f = t.fks.find(x => x.cols.includes(c.name));
     const fs = issuesOf(t.name).filter(x => x.column.split(', ').includes(c.name));
-    return { fs, cells: [t.name, c.name, c.type, c.nullable ? 'No' : 'Yes', c.pk ? 'PK' : '', f ? `${f.ref}.${f.refCols[f.cols.indexOf(c.name)] || '?'}` : '', c.default,
-      [t.pk, ...t.indexes.map(i => i.cols)].some(ix => ix[0] === c.name) ? 'Yes' : '', fs.map(x => RULES[x.rule].title).join('; ')] };
-  }));
+    const unique = t.indexes.some(x => x.unique && x.cols.length === 1 && x.cols[0] === c.name);
+    const link = f ? `${f.ref}.${f.refCols[f.cols.indexOf(c.name)] || '?'}` : '';
+    return { n: i + 1, c, f, fs, unique, link, cells: [t.name, c.name, c.type, c.nullable ? 'No' : 'Yes', c.pk ? 'Yes' : '', unique ? 'Yes' : '', link, c.default, fs.map(x => `${LEVEL[x.level].label}: ${RULES[x.rule].title}`).join('; ')] };
+  });
 }
 
 // ---------- drawer: the selected table ----------
@@ -692,8 +692,8 @@ const ACTIONS = {
   mode: el => { mode = el.dataset.mode; zoom = null; render(); },
   drawAll: () => { drawDiagram.all = true; drawDiagram(); },
   zin: () => setZoom(curZoom() * 1.25), zout: () => setZoom(curZoom() / 1.25), fit: () => setZoom(fitZoom()),
-  expand: () => $$('#tree > details').forEach(d => d.open = true),
-  collapse: () => $$('#tree details').forEach(d => d.open = false),
+  expand: () => { const root = $('#tree > li'); root.toggle?.(true); $$('#tree > li > ul > li.tv-table').forEach(li => li.toggle(true)); },
+  collapse: () => $$('#tree li.open').reverse().forEach(li => li !== $('#tree > li') && li.toggle(false)),
   level: el => { level = el.dataset.level; render(); },
   selectAll: () => {
     const autos = findings.filter(f => f.auto);
@@ -710,7 +710,6 @@ const ACTIONS = {
     banner('Opened the improved schema', () => load(prev[0], prev[1]));
   },
   open: () => $('#file').click(),
-  sample: () => load($('#sampleSql').textContent.trim(), 'Sample shop schema'),
   paste: () => { const v = $('#pasteBox').value.trim(); if (v) load(v, 'Pasted schema'); else { $('#pasteBox').focus(); $('#pasteBox').setAttribute('aria-invalid', 'true'); } },
   apply: () => { const prev = [src, docName]; load($('#rawSrc').value, docName, true); if (!err) banner('Applied your changes', () => load(prev[0], prev[1], true)); },
   theme: el => { localStorage.setItem('app.theme', el.dataset.theme); document.documentElement.dataset.theme = el.dataset.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : el.dataset.theme; render(); },
@@ -724,7 +723,7 @@ const ACTIONS = {
   exportMenu: () => { const m = $('#exportMenu'); m.hidden = !m.hidden; $('#exportBtn').setAttribute('aria-expanded', !m.hidden); },
   xsvg: () => { const s = $('#canvas svg'); if (s) download(`${stem()}-diagram.svg`, s.outerHTML, 'image/svg+xml'); else { go('diagram'); banner('Open the diagram, then export it again'); } },
   xjson: () => has() && download(`${stem()}.eskima.json`, JSON.stringify({ ...model, findings }, null, 2), 'application/json'),
-  xcsv: () => has() && download(`${stem()}.csv`, '﻿' + [SHEET.map(h => h[0]), ...sheetRows().map(r => r.cells)].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n'), 'text/csv'),
+  xcsv: () => has() && download(`${stem()}.csv`, '﻿' + [SHEET, ...model.tables.flatMap(t => sheetRows(t).map(r => r.cells))].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n'), 'text/csv'),
 };
 
 document.addEventListener('click', e => {

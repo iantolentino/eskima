@@ -1,40 +1,62 @@
 # Eskima
 
-Design, audit and visualize database schemas built to last in large systems. Use it two ways:
+Eskima checks a database schema for the problems that cause lost data, wrong totals and slow systems later, and turns the fixes you choose into SQL.
 
-- **As a website**: upload a schema, see it as a diagram, tree or spreadsheet, tick the fixes you want and get the SQL.
-- **As an AI agent skill**: in Claude Code, `/eskima-audit` and `/eskima-review` check your project's schema and write the fixes, and the `eskima` skill designs new schemas after reading your app.
+You can use it in two ways:
 
-Both use the same engine (`skills/eskima/viewer/eskima.js`) and the same rules (`skills/eskima/references/standards.md`), so they always agree.
+| | Website | AI agent (Claude Code) |
+|---|---|---|
+| For | Looking at a schema and fixing it yourself | Letting Claude review your project and write the fixes |
+| How | Open a page, upload a `.sql` file | Type `/eskima-audit` or `/eskima-review` |
+| Gives you | Diagram, tree, spreadsheet, issue list, migration script | A written review, migration files, an improved schema |
 
-## 1. Use the website
+Both use the same rules, so they always give the same results.
 
-Open `skills/eskima/viewer/index.html` in a browser (double-click is fine) and upload or paste a schema, or press **Try the sample**.
+---
 
-| Page | What it is for |
+## Use the website
+
+1. Open `skills/eskima/viewer/index.html` in your browser. Double-clicking the file works; no install or server is needed.
+2. On the **Upload** page, drop a `.sql` or `.json` file, choose one, or paste the SQL.
+3. Look around, then fix:
+
+| Page | What you do there |
 |---|---|
-| Upload | Home page: drop, choose or paste a `.sql` or `.json` schema |
-| Overview | Health check: counts, what to fix first, most connected tables |
-| Diagram | Detailed (tables with columns) or Simple (boxes and arrows); centre on one table for big systems |
-| Tree | Walk from a table to its parents and children |
-| Spreadsheet | Every column as a row; download CSV for Excel |
-| Issues | Findings by level; tick the automatic fixes |
-| Improved schema | Confirm the ticked fixes: migration script + your file with the fixes applied |
-| Raw schema | The source text, editable |
-| How it works | How checks and levels work, and every rule |
+| Overview | See the health check: how many problems, which to fix first |
+| Diagram | See tables and how they link. **Detailed** shows columns, **Simple** shows boxes and arrows |
+| Tree | Start from the schema or one table and open branches: columns, the tables it points to, the tables that point to it |
+| Spreadsheet | One sheet per table: every column with its type, required or optional, keys, links and issues. Download for Excel |
+| Issues | Read each problem and tick the ones Eskima can fix automatically |
+| Improved schema | Confirm the ticked fixes. Copy or download the migration script and the fixed schema |
+| Raw schema | See or edit the SQL you uploaded |
+| How it works | How Eskima decides what is critical, and the full list of rules |
 
-The diagram and icons load from a CDN, so they need internet. Your schema never leaves the browser.
+Works with MySQL, PostgreSQL, SQLite and SQL Server `CREATE TABLE` scripts. The diagram and icons load from the internet; everything else works offline. Your schema stays in your browser.
 
-## 2. Use it as an AI agent skill (Claude Code)
+### Try it with the example schemas
 
-Install as a plugin (gives the skill and the commands):
+The `examples` folder has three schemas to upload, from small to large:
+
+| File | Size | What it is | What Eskima finds |
+|---|---|---|---|
+| `examples/1-easy-blog.sql` | 4 tables, MySQL | A personal blog, written like a first project | 1 critical, 5 warnings: a date stored as text, IDs that will run out, a list of IDs in one column |
+| `examples/2-mvp-shop.sql` | 8 tables, PostgreSQL | An online shop at launch | 4 critical, 10 warnings: money as a float, mismatched key types, a table with no primary key |
+| `examples/3-scalable-saas.sql` | 49 tables, PostgreSQL | A multi-tenant platform built to grow | 1 critical, 2 warnings: a few small issues left in on purpose in an otherwise solid design |
+
+---
+
+## Use it as an AI agent in Claude Code
+
+### Install
+
+Inside Claude Code:
 
 ```
 /plugin marketplace add iantolentino/eskima
 /plugin install eskima@eskima
 ```
 
-Or install by hand:
+Or copy the files by hand (PowerShell):
 
 ```powershell
 git clone https://github.com/iantolentino/eskima.git "$env:TEMP\eskima"
@@ -42,30 +64,60 @@ Copy-Item -Recurse "$env:TEMP\eskima\skills\eskima" "$env:USERPROFILE\.claude\sk
 Copy-Item "$env:TEMP\eskima\commands\*.md" "$env:USERPROFILE\.claude\commands\"
 ```
 
-| Command | What it does |
+### Commands
+
+| Type this | What Claude does |
 |---|---|
-| `/eskima-audit [file] [--fix]` | Checks a schema on its own (SQL, Prisma, Laravel, Django… migrations), reports Critical / Warning / Suggestion, then applies the fixes you choose |
-| `/eskima-review [file] [focus]` | Reads the app first (models, routes, queries), then reviews the schema against how the app really works and will scale |
-| `/eskima` or plain requests | "Design the database for this app": understands the app, writes `schema.sql` and migrations, audits them |
+| `/eskima-audit` | Finds the schema in your project (SQL, or Prisma, Laravel, Django and other migrations), checks it, reports Critical / Warning / Suggestion, then asks which fixes to apply |
+| `/eskima-audit db/schema.sql --fix` | Same, for that file, and applies every automatic fix straight away |
+| `/eskima-review` | Reads your app first (models, routes, queries), then checks that the schema fits how the app really works and will grow |
+| `/eskima-review orders` | Same, looking deeper at one area |
+| "Design the database for this app" | Reads the app, writes a new `schema.sql` and migrations, then checks them |
 
-The agent never runs SQL against a database; it writes migration files for you to review.
+Claude writes migration files for you to review. It never runs SQL against your database.
 
-## Command line
+---
+
+## Use it from the command line
+
+Needs Node.js 18 or newer.
 
 ```powershell
-node skills/eskima/viewer/eskima.js schema.sql                    # audit, exit 1 if any critical
-node skills/eskima/viewer/eskima.js schema.sql --json             # parsed model + findings
-node skills/eskima/viewer/eskima.js schema.sql --fix              # all automatic fixes
-node skills/eskima/viewer/eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out=fixes
+node skills/eskima/viewer/eskima.js examples/2-mvp-shop.sql          # list the problems
+node skills/eskima/viewer/eskima.js examples/2-mvp-shop.sql --fix    # apply all automatic fixes
+node skills/eskima/viewer/eskima.js examples/2-mvp-shop.sql --fix=float-money,fk-not-indexed --dialect=mysql --out=fixes
 ```
 
-`--fix` writes `<name>.migration.sql` (for an existing database) and `<name>.improved.sql` (your file with the fixes applied).
+`--fix` writes two files next to the schema (or in `--out`):
 
-## Layout
+- `<name>.migration.sql`: the changes to run on a database that already has data
+- `<name>.improved.sql`: your schema with the fixes applied, comments and constraints kept
+
+The command exits with code 1 when critical problems remain, so it can block a build.
+
+---
+
+## How it decides what is critical
+
+Every problem is found by a fixed rule, and every rule has a fixed level:
+
+- **Critical**: can lose or corrupt data, or stop the system from growing. Fix before going live.
+- **Warning**: will make the system slower or the data messier as it grows.
+- **Suggestion**: good practice that is cheap now and harder later.
+
+The full rule list, with why each one matters, is on the website's **How it works** page and in `skills/eskima/references/standards.md`.
+
+---
+
+## What is in this repository
 
 ```
-.claude-plugin/        plugin and marketplace manifests
-commands/              /eskima-audit, /eskima-review
-skills/eskima/         SKILL.md, references/standards.md, viewer/ (site + engine)
-test.js                node test.js
+examples/                three schemas to try: easy, MVP, scalable
+skills/eskima/           the skill
+  SKILL.md               instructions Claude follows
+  references/            the schema standards
+  viewer/                the website and the engine (eskima.js)
+commands/                /eskima-audit and /eskima-review
+.claude-plugin/          plugin install files
+test.js                  run with: node test.js
 ```

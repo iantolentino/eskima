@@ -10,13 +10,16 @@ addEventListener('DOMContentLoaded', () => {
   const $$ = (s, el = document) => gsap.utils.toArray(s, el);
 
   // one entrance per part, used by the scroll triggers and by the camera
+  // The part's frame is always there; what is inside stays hidden until the part is entered, then fades in once.
   const entered = new WeakSet();
+  const texts = sec => $$(':scope > .wrap > h2, :scope > .wrap > p, .doc h2', sec), boxes = sec => $$('.card, .pane, .db-wrap', sec);
+  const conceal = sec => { gsap.set(texts(sec), { y: 24, autoAlpha: 0 }); gsap.set(boxes(sec), { y: 36, autoAlpha: 0 }); };
   const enter = sec => {
     if (!sec || entered.has(sec)) return;
     entered.add(sec);
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    tl.from($$(':scope > .wrap > h2, :scope > .wrap > p, .doc h2', sec), { y: 24, autoAlpha: 0, duration: .7, stagger: .08 })
-      .from($$('.card, .pane, .db-wrap', sec), { y: 36, autoAlpha: 0, duration: .7, stagger: .08 }, '-=.45');
+    tl.to(texts(sec), { y: 0, autoAlpha: 1, duration: .7, stagger: .08 })
+      .to(boxes(sec), { y: 0, autoAlpha: 1, duration: .7, stagger: .08 }, '-=.45');
     $$('[data-count]', sec).forEach(el => { // numbers count up (4 criticals count down to 0)
       const to = +el.dataset.count, from = +(el.dataset.from || 0), dec = +(el.dataset.dec || 0), o = { v: from };
       tl.to(o, { v: to, duration: 1.6, ease: 'power2.out', onUpdate: () => (el.textContent = o.v.toFixed(dec)) }, .3);
@@ -61,7 +64,7 @@ addEventListener('DOMContentLoaded', () => {
     });
 
     const secs = $$('main section, .doc');
-    secs.forEach(reset);
+    secs.forEach(s => { reset(s); conceal(s); });
     if (!journey || !document.querySelector('.hero')) {
       secs.forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 80%', once: true, onEnter: () => enter(s) }));
       return;
@@ -130,7 +133,7 @@ addEventListener('DOMContentLoaded', () => {
           .to(cam, { s: Math.min(fit(box[i - 1]), fit(b)) * dip, duration: d / 2, ease: 'sine.out' }, '<')
           .to(cam, { s: fit(b), duration: d / 2, ease: 'sine.in' }, '>');
       }
-      tl.call(enter, [parts[i]], '-=.6');
+      tl.call(enter, [parts[i]]); // only once the camera has arrived
       read();
     }
 

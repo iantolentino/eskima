@@ -10,8 +10,8 @@ Eskima has three parts, all in this skill folder:
 | Path | What it is |
 |---|---|
 | `references/standards.md` | The rulebook. Every design and review decision follows it. Read it before step 2. |
-| `viewer/eskima.js` | Parser + automated auditor. `node viewer/eskima.js <schema.sql\|.json> [--json]` (exit 1 on critical findings). |
-| `viewer/index.html` | Viewer site: overview, diagram (detailed or simple flowchart), tree, spreadsheet, issues, source. Opens straight from disk; drag a schema onto it. |
+| `viewer/eskima.js` | Parser, automated auditor, rule catalog (`RULES`) and fixer (`improve`). `node viewer/eskima.js <schema.sql\|.json> [--json]` (exit 1 on critical findings). |
+| `viewer/index.html` | Viewer site: upload, overview, diagram (detailed or simple flowchart), tree, spreadsheet, issues, improved schema, raw schema, how it works. Built on the web-app-design system (`tokens.css`, `components.css`). Opens straight from disk; drag a schema onto it. |
 
 Paths below are relative to this skill's folder. Always run the CLI with the absolute path to it.
 
@@ -65,36 +65,37 @@ Run this for any schema you produce and for any schema the user gives you.
    ```
    ## Schema audit — <n> critical · <n> warning · <n> suggestion
 
-   ### 🔴 Critical — will cause data loss, corruption, outages or blocked growth
+   ### Critical — will cause data loss, corruption, outages or blocked growth
    1. **<table.column>** — <problem>.
       Why it breaks later: <the concrete future failure, with the scale/when if known>.
       Fix: <SQL migration or exact change>.
 
-   ### 🟠 Warning — will hurt performance, integrity or maintainability as it grows
+   ### Warning — will hurt performance, integrity or maintainability as it grows
    ...
 
-   ### 🔵 Suggestion — best practice, low risk
+   ### Suggestion — best practice, low risk
    ...
 
-   ### ✅ What is already good
+   ### What is already good
    <short list, so the user knows what to keep>
    ```
 
    Only call something critical if it really is (see severity table in standards). Every finding needs a concrete fix; for live schemas give a safe migration path, not just the end state.
 
-### 4. Visualize
+### 4. Visualize and apply fixes
 
-Tell the user to open `<skill-dir>/viewer/index.html` (double-click works; diagrams need internet for the Mermaid CDN) and drop the schema file on it. Point them at the view that fits:
+Tell the user to open `<skill-dir>/viewer/index.html` (double-click works; the diagram and icons load from a CDN, so they need internet) and upload the schema on the Upload page. Point them at the page that fits:
 
-- **Overview** — health check: counts, what to fix first, most connected tables. Start here.
-- **Diagram → Detailed** — every table with its columns and link types. Best for under ~40 tables, or focused on one table.
-- **Diagram → Simple** — tables and arrows only (flowchart). Best for seeing how a big system hangs together; click a box to focus.
-- **Tree** — walk from one table to its parents and children, expanding as you go. Best for huge schemas.
-- **Spreadsheet** — every column as a row, filterable; Export → Excel (CSV) opens in Excel/Sheets.
-- **Issues** — the automated findings grouped by severity, each with a copyable fix.
-- **Source** — edit the schema text and see what Eskima understood.
+- **Overview**: health check, what to fix first, most connected tables. Start here.
+- **Diagram**: Detailed (tables with columns and link types) or Simple (boxes and arrows). Centre on one table for big systems.
+- **Tree**: walk from a table to its parents and children, expanding as you go. Best for huge schemas.
+- **Spreadsheet**: every column as a row, filterable, downloadable as CSV for Excel.
+- **Issues**: findings grouped by level. Tick the automatic fixes to apply.
+- **Improved schema**: confirm the ticked fixes to get a migration script for the existing database and the full schema with the fixes applied (the original file, patched, comments and constraints kept).
+- **Raw schema**: the source text, editable.
+- **How it works**: how the checks and levels work, and every rule with its automatic fix.
 
-For schemas over 40 tables, the detailed diagram offers to start from the most connected table; the Simple style draws everything.
+The automatic fixes cover the mechanical rules only. Fixes that need a decision (delete behaviour, splitting lists into junction tables, renames) come from your judgment pass in step 3.
 
 ## Rules
 

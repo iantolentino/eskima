@@ -1,6 +1,6 @@
 // node test.js — smallest check that parsing and the critical audit rules still work.
 const assert = require('assert');
-const { parse, audit } = require('./viewer/eskima.js');
+const { parse, audit, improve } = require('./viewer/eskima.js');
 
 const sql = `
 -- mysql + postgres flavoured on purpose
@@ -48,4 +48,20 @@ assert(has('int-primary-key', 'id'));
 assert.strictEqual(f[0].level, 'critical');
 
 assert.strictEqual(parse(JSON.stringify(m)).tables.length, 3); // JSON round-trip
-console.log('ok', f.length, 'findings');
+
+// fixer: apply every auto-fix, the patched schema must parse and lose those findings
+const auto = f.filter(x => x.auto);
+assert(auto.some(x => x.rule === 'float-money') && !f.find(x => x.rule === 'fk-missing-table').auto);
+const r = improve(sql, m, f, auto.map(x => x.id), 'postgres');
+assert(r.schema.includes('-- mysql + postgres flavoured on purpose'));    // comments survive
+assert(r.schema.includes('CHECK (qty > 0)'));                            // checks survive
+assert(/total NUMERIC\(19,4\)/.test(r.schema));
+assert(/shipped_at TIMESTAMPTZ/.test(r.schema));
+assert(/\(\s*id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,/.test(r.schema)); // order_items got a key
+assert(r.migration.includes('ALTER TABLE public.orders ALTER COLUMN total TYPE NUMERIC(19,4);'));
+const left = new Set(r.after.map(x => x.id));
+for (const x of auto) assert(!left.has(x.id) || x.rule === 'implicit-relation', 'still present: ' + x.id);
+assert.strictEqual(parse(r.schema).tables.length, 3);
+const my = improve(sql, m, f, auto.map(x => x.id), 'mysql');
+assert(my.migration.includes('MODIFY COLUMN total DECIMAL(19,4)'));
+console.log('ok', f.length, 'findings,', r.steps.length, 'fixes applied,', r.after.length, 'findings left');

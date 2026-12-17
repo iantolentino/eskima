@@ -6,9 +6,9 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 
 | Level | Meaning | Examples |
 |---|---|---|
-| 🔴 Critical | Data loss, silent corruption, outage, or a wall the system hits as it grows. Fix before shipping. | No PK, money in FLOAT, FK type mismatch, int key on a high-volume table, tenant data without tenant scoping, cascade that deletes financial history. |
-| 🟠 Warning | Integrity or performance decays with size; costly to fix later. | Unindexed FK, implicit relation without FK, lists in a column, reserved-word names, missing unique on natural keys, unbounded log tables. |
-| 🔵 Suggestion | Convention or hygiene; cheap now, annoying later. | Missing audit timestamps, ENUM for growing sets, mixed naming, missing comments. |
+| Critical | Data loss, silent corruption, outage, or a wall the system hits as it grows. Fix before shipping. | No PK, money in FLOAT, FK type mismatch, int key on a high-volume table, tenant data without tenant scoping, cascade that deletes financial history. |
+| Warning | Integrity or performance decays with size; costly to fix later. | Unindexed FK, implicit relation without FK, lists in a column, reserved-word names, missing unique on natural keys, unbounded log tables. |
+| Suggestion | Convention or hygiene; cheap now, annoying later. | Missing audit timestamps, ENUM for growing sets, mixed naming, missing comments. |
 
 ---
 
@@ -20,14 +20,14 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - PK column: `id`. FK column: `<singular_referenced_table>_id` (`user_id`, `parent_id` for self references).
 - Booleans: `is_`/`has_`/`can_` prefix (`is_active`). Timestamps: `_at` (`deleted_at`). Dates: `_on` or `_date`.
 - Indexes and constraints are named, not auto-named: `pk_<table>`, `fk_<table>_<column>`, `uq_<table>_<cols>`, `idx_<table>_<cols>`, `ck_<table>_<rule>`. Named constraints make migrations deterministic across environments.
-- No reserved words as names (`user`, `order`, `group`, `key`, `table`, `desc`, `position`, `rank`…). 🟠 `[auto: reserved-word]`
+- No reserved words as names (`user`, `order`, `group`, `key`, `table`, `desc`, `position`, `rank`…). (warning) `[auto: reserved-word]`
 - No abbreviations nobody will remember (`cst_adr_ln1`). Column names say what they hold, including units when ambiguous (`duration_ms`, `weight_grams`).
 
 ## 2. Primary keys
 
-- Every table has a primary key. 🔴 `[auto: no-primary-key]`
+- Every table has a primary key. (critical) `[auto: no-primary-key]`
 - Default: surrogate `id BIGINT` identity (PostgreSQL `GENERATED ALWAYS AS IDENTITY`, MySQL `BIGINT UNSIGNED AUTO_INCREMENT`).
-- Never 32-bit auto-increment on tables that can grow: `INT` ends at 2,147,483,647 and the fix is a full table rewrite under load. 🟠, 🔴 for event/log/order/message tables. `[auto: int-primary-key]`
+- Never 32-bit auto-increment on tables that can grow: `INT` ends at 2,147,483,647 and the fix is a full table rewrite under load. (warning), (critical) for event/log/order/message tables. `[auto: int-primary-key]`
 - Use **UUIDv7** (time-ordered) instead when ids are generated outside the DB, exposed publicly, merged across shards/regions, or created offline. Avoid random UUIDv4 as a clustered PK on big MySQL/InnoDB tables — random inserts fragment the B-tree. Store UUIDs as `uuid` (PG) or `BINARY(16)` (MySQL), not `CHAR(36)`.
 - Don't expose sequential ids in public URLs if enumeration matters; add a separate `public_id` (UUIDv7 / short random) with a unique index.
 - Junction tables: composite PK on the two FKs `(a_id, b_id)` plus an index on `(b_id)` for the reverse lookup. Add a surrogate `id` only if the relation has its own identity (gets referenced, edited, or has history).
@@ -35,17 +35,17 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 
 ## 3. Data types
 
-- Money: `DECIMAL(19,4)` / `NUMERIC(19,4)`, or `BIGINT` minor units (cents) with a `currency CHAR(3)` (ISO 4217) column alongside. Never `FLOAT`/`DOUBLE`/`REAL`. 🔴 `[auto: float-money]`
-- Dates/times: real temporal types, never strings. 🔴 `[auto: date-as-string]`
+- Money: `DECIMAL(19,4)` / `NUMERIC(19,4)`, or `BIGINT` minor units (cents) with a `currency CHAR(3)` (ISO 4217) column alongside. Never `FLOAT`/`DOUBLE`/`REAL`. (critical) `[auto: float-money]`
+- Dates/times: real temporal types, never strings. (critical) `[auto: date-as-string]`
   - PostgreSQL: `TIMESTAMPTZ` for instants, `DATE` for calendar dates.
-  - MySQL: `DATETIME(3)` storing UTC. `TIMESTAMP` overflows on 2038-01-19. 🟠 `[auto: timestamp-type]`
+  - MySQL: `DATETIME(3)` storing UTC. `TIMESTAMP` overflows on 2038-01-19. (warning) `[auto: timestamp-type]`
   - Store instants in UTC; keep the user's IANA time zone (`Asia/Manila`) in a separate column when local time matters (scheduling, billing days).
 - Booleans: `BOOLEAN` (MySQL `TINYINT(1)`), `NOT NULL DEFAULT false`. Not `'Y'/'N'` strings.
 - Strings: `VARCHAR(n)` with a deliberate `n` for bounded values; `TEXT` for free text. Use `utf8mb4` on MySQL (plain `utf8` cannot store emoji and some scripts).
 - Fixed codes: `CHAR(2)` country (ISO 3166-1), `CHAR(3)` currency, `VARCHAR(35)` language tags.
-- Identifiers that reference other rows use **exactly** the same type, length and signedness as the referenced key. 🔴 `[auto: fk-type-mismatch]`
-- JSON (`JSONB` in PG, `JSON` in MySQL) only for genuinely schemaless, rarely-filtered data (provider payloads, settings blobs). If you filter, join, sort or enforce rules on a field, it is a column. 🟠
-- Enumerations: `CHECK (status IN (...))` or `ENUM` only for small sets that are fixed by code. Sets that business users extend → lookup table + FK. 🔵 `[auto: enum-type]`
+- Identifiers that reference other rows use **exactly** the same type, length and signedness as the referenced key. (critical) `[auto: fk-type-mismatch]`
+- JSON (`JSONB` in PG, `JSON` in MySQL) only for genuinely schemaless, rarely-filtered data (provider payloads, settings blobs). If you filter, join, sort or enforce rules on a field, it is a column. (warning)
+- Enumerations: `CHECK (status IN (...))` or `ENUM` only for small sets that are fixed by code. Sets that business users extend → lookup table + FK. (suggestion) `[auto: enum-type]`
 - Files/blobs: store in object storage; keep `storage_key`, `content_type`, `byte_size`, `checksum` in the DB.
 - IPs: `INET` (PG) / `VARBINARY(16)` (MySQL). Emails: `VARCHAR(320)`, compared case-insensitively (`CITEXT` or a lowercased unique index).
 
@@ -54,43 +54,43 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - `NOT NULL` by default; nullable only when "unknown/not applicable" is a real state. Every nullable column must have a reason.
 - Defaults for flags, counters and `created_at`.
 - Enforce rules in the database, not only in app code: `UNIQUE`, `CHECK (qty > 0)`, `CHECK (ends_at > starts_at)`. Many apps write to one DB over time (jobs, scripts, admin tools, a second service); only DB constraints protect all of them.
-- Natural keys that must be unique get a unique constraint (email, username, slug, sku, external provider ids). 🟠 `[auto: likely-unique]`
+- Natural keys that must be unique get a unique constraint (email, username, slug, sku, external provider ids). (warning) `[auto: likely-unique]`
 - Soft-delete + unique: use a partial unique index (`WHERE deleted_at IS NULL`, PG) or include `deleted_at`/a tombstone in the key (MySQL).
 
 ## 5. Relationships and referential integrity
 
-- Every reference is a declared `FOREIGN KEY`. A `*_id` column without one becomes orphaned rows. 🟠 `[auto: implicit-relation]` Exception: ids of external systems (name them `stripe_customer_id`, `external_id`) and cross-database/service references — document them.
-- FK targets must exist and point at a PK or unique key. 🔴 `[auto: fk-missing-table, fk-missing-column]`
-- Explicit `ON DELETE` on every FK, chosen from the domain brief: 🔵 `[auto: fk-no-on-delete]`
+- Every reference is a declared `FOREIGN KEY`. A `*_id` column without one becomes orphaned rows. (warning) `[auto: implicit-relation]` Exception: ids of external systems (name them `stripe_customer_id`, `external_id`) and cross-database/service references — document them.
+- FK targets must exist and point at a PK or unique key. (critical) `[auto: fk-missing-table, fk-missing-column]`
+- Explicit `ON DELETE` on every FK, chosen from the domain brief: (suggestion) `[auto: fk-no-on-delete]`
   - `CASCADE` — child has no meaning without parent (order_items → orders).
-  - `RESTRICT` / `NO ACTION` — child is a record of fact (payments, invoices, audit). **Never cascade-delete financial, legal or audit history.** 🔴
+  - `RESTRICT` / `NO ACTION` — child is a record of fact (payments, invoices, audit). **Never cascade-delete financial, legal or audit history.** (critical)
   - `SET NULL` — optional association (orders.coupon_id).
-- M:N always via a junction table. Never comma lists, arrays or JSON arrays of ids. 🟠 `[auto: multi-value-column]`
+- M:N always via a junction table. Never comma lists, arrays or JSON arrays of ids. (warning) `[auto: multi-value-column]`
 - 1:1: FK column with a `UNIQUE` constraint (or shared PK). Prefer it only for splitting optional/rarely-read/sensitive data off a wide table.
-- Polymorphic associations (`commentable_type` + `commentable_id`) cannot have FKs. Prefer one nullable FK per target with a `CHECK` that exactly one is set, or a separate junction per target. 🟠
+- Polymorphic associations (`commentable_type` + `commentable_id`) cannot have FKs. Prefer one nullable FK per target with a `CHECK` that exactly one is set, or a separate junction per target. (warning)
 - Self-references (trees): `parent_id` FK to the same table. For deep/large hierarchies add a materialized path or closure table so subtree reads don't need recursion everywhere.
 
 ## 6. Normalization
 
 - Design to **3NF** by default: every non-key column depends on the key, the whole key, and nothing but the key.
-- One fact in one place. Repeated groups (`phone1`, `phone2`, `phone3`) → child table. 🟠
+- One fact in one place. Repeated groups (`phone1`, `phone2`, `phone3`) → child table. (warning)
 - Denormalize only on purpose, for a measured read path, and record: the source of truth, how the copy stays in sync (trigger, job, event), and what happens when it drifts.
-- **Snapshots are not denormalization.** Values that must not change when the source changes are copied on purpose: `order_items.unit_price`, invoice addresses, tax rate at time of sale. Missing snapshots = historical records silently rewritten. 🔴
-- Wide tables (50+ columns) usually hide several entities or optional groups. 🟠 `[auto: wide-table]`
+- **Snapshots are not denormalization.** Values that must not change when the source changes are copied on purpose: `order_items.unit_price`, invoice addresses, tax rate at time of sale. Missing snapshots = historical records silently rewritten. (critical)
+- Wide tables (50+ columns) usually hide several entities or optional groups. (warning) `[auto: wide-table]`
 
 ## 7. Indexing
 
-- Every FK column is the leading column of some index (PK, unique or plain). PostgreSQL and SQL Server do not create these automatically; without them joins and parent deletes scan the child table. 🟠 `[auto: fk-not-indexed]`
+- Every FK column is the leading column of some index (PK, unique or plain). PostgreSQL and SQL Server do not create these automatically; without them joins and parent deletes scan the child table. (warning) `[auto: fk-not-indexed]`
 - Index for the queries in the domain brief, not "every column". Each index costs every write.
 - Composite index column order: equality filters first, then range/sort columns. `(tenant_id, status, created_at)` serves `WHERE tenant_id=? AND status=? ORDER BY created_at`.
-- No duplicate or left-prefix-redundant indexes (`(a)` is redundant with `(a, b)`). 🔵 `[auto: duplicate-index]`
+- No duplicate or left-prefix-redundant indexes (`(a)` is redundant with `(a, b)`). (suggestion) `[auto: duplicate-index]`
 - Partial/filtered indexes for hot subsets (`WHERE deleted_at IS NULL`, `WHERE status = 'pending'`).
 - Large text search → full-text index or a search engine, not `LIKE '%x%'`.
 - On live big tables create indexes online (`CREATE INDEX CONCURRENTLY` in PG; `ALGORITHM=INPLACE, LOCK=NONE` / online DDL tools in MySQL).
 
 ## 8. Audit, history and deletion
 
-- `created_at` and `updated_at` (`NOT NULL`, UTC) on every entity table; optional on pure junction tables. 🔵 `[auto: no-audit-timestamps]`
+- `created_at` and `updated_at` (`NOT NULL`, UTC) on every entity table; optional on pure junction tables. (suggestion) `[auto: no-audit-timestamps]`
 - `created_by` / `updated_by` FKs where accountability matters.
 - Decide per table: hard delete, soft delete (`deleted_at`), or archive table. Soft delete needs every query and unique constraint to respect it — use it only where restore/audit is a real requirement.
 - History that matters (prices, statuses, permissions) → append-only history/event table, or temporal/versioned rows (`valid_from`, `valid_to`). Overwriting in place loses it forever.
@@ -99,8 +99,8 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 ## 9. Scale and future-proofing
 
 - **Keys**: 64-bit or UUIDv7 everywhere growth is possible (§2).
-- **Multi-tenancy**: choose once, early — shared tables with `tenant_id`, schema-per-tenant, or database-per-tenant. With shared tables: `tenant_id NOT NULL` on every tenant-owned table, first column in composite indexes and unique keys (`UNIQUE (tenant_id, email)`), FKs that include `tenant_id` where cross-tenant links must be impossible, and row-level security where the engine supports it. A missing `tenant_id` is a data leak. 🔴
-- **Growth tables** (events, logs, messages, notifications, audit, metrics): plan retention and partitioning up front — range partition by time (`PARTITION BY RANGE (created_at)`), drop old partitions instead of mass `DELETE`. Unbounded growth with no plan 🟠.
+- **Multi-tenancy**: choose once, early — shared tables with `tenant_id`, schema-per-tenant, or database-per-tenant. With shared tables: `tenant_id NOT NULL` on every tenant-owned table, first column in composite indexes and unique keys (`UNIQUE (tenant_id, email)`), FKs that include `tenant_id` where cross-tenant links must be impossible, and row-level security where the engine supports it. A missing `tenant_id` is a data leak. (critical)
+- **Growth tables** (events, logs, messages, notifications, audit, metrics): plan retention and partitioning up front — range partition by time (`PARTITION BY RANGE (created_at)`), drop old partitions instead of mass `DELETE`. Unbounded growth with no plan (warning).
 - **Hot rows**: avoid single counter rows updated on every request (`stats.total_views`); use append + aggregate, sharded counters, or a cache.
 - **Sharding readiness**: keep the shard key (usually `tenant_id` or `user_id`) on child tables so related rows can live together; avoid cross-tenant joins in core paths.
 - **Read/write split**: anything read-after-write critical must be readable from the primary; design reports to tolerate replica lag.
@@ -115,14 +115,14 @@ The rulebook for designing and auditing schemas that must survive growth to larg
   1. Expand: add new nullable column/table/index (online). Deploy code that writes both.
   2. Migrate: backfill in batches (e.g. 1–10k rows per transaction), throttled.
   3. Contract: switch reads, add `NOT NULL`/constraints (PG: `NOT VALID` then `VALIDATE CONSTRAINT`), then drop the old column in a later release.
-- Never in one step on a live table: rename a column, change a type, add `NOT NULL` without a default, drop a column still read by deployed code. 🔴
+- Never in one step on a live table: rename a column, change a type, add `NOT NULL` without a default, drop a column still read by deployed code. (critical)
 - Every migration has a rollback plan (a down migration or a documented forward fix).
 - Avoid long locks: no table-rewriting `ALTER` on big tables during traffic; use online schema change tools (`gh-ost`, `pt-online-schema-change`) on MySQL.
 
 ## 11. Security and privacy
 
-- Passwords: only slow salted hashes (argon2id, bcrypt) in a `password_hash` column. Plaintext or reversible encryption 🔴.
-- Tokens/API keys: store a hash, never the raw token. 🔴
+- Passwords: only slow salted hashes (argon2id, bcrypt) in a `password_hash` column. Plaintext or reversible encryption (critical).
+- Tokens/API keys: store a hash, never the raw token. (critical)
 - PII (names, emails, phones, addresses, government ids, health, financial): list it, keep it in as few tables as possible, encrypt highly sensitive fields at rest, plan erasure (GDPR/Data Privacy Act right to be forgotten) without breaking FKs — e.g. anonymize in place.
 - Don't log PII or secrets into audit/event JSON blobs.
 - Least privilege: the app's DB user cannot `DROP`/`ALTER`; migrations run with a separate role.

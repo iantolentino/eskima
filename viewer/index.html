@@ -2,195 +2,145 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Eskima — see your database at a glance</title>
-<script>document.documentElement.dataset.theme = localStorage.getItem('eskima-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
-<script src="eskima.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eskima · database schema viewer and reviewer</title>
+<script>
+  // pre-paint: apply the saved appearance before anything draws, so there is no flash
+  (() => {
+    const p = localStorage.getItem('app.theme') || 'system';
+    document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+  })();
+</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<!-- icons: Lucide (ISC), the design system's default set -->
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="eskima.js"></script>
 <style>
-:root{--bg:#f4f5f7;--panel:#fff;--soft:#f0f2f5;--ink:#1c1f24;--mute:#667085;--line:#e3e6eb;--acc:#3b5bdb;--acc-soft:#e8edff;
-  --crit:#d92d20;--crit-soft:#fdecea;--warn:#b54708;--warn-soft:#fef4e6;--info:#3b5bdb;--info-soft:#e8edff;--ok:#067647;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08)}
-[data-theme=dark]{--bg:#111316;--panel:#1a1d21;--soft:#22262b;--ink:#e9ebee;--mute:#98a2b3;--line:#2e333a;--acc:#7b93ff;--acc-soft:#232b48;
-  --crit:#ff7a6e;--crit-soft:#3a1d1b;--warn:#f5a453;--warn-soft:#3a2a17;--info:#7b93ff;--info-soft:#232b48;--ok:#47cd89;--shadow:none}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-rows:auto 1fr}
-button,select,input,textarea{font:inherit;color:inherit}
-button,select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
-button:hover,select:hover{border-color:var(--acc)}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-button.ghost{border-color:transparent;background:transparent}
-input,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
-code{font:12.5px ui-monospace,Consolas,monospace}
-.mute{color:var(--mute)}.small{font-size:12.5px}
-.spacer{flex:1}
+  /* app-specific pieces, built from tokens only */
+  .app { overflow: hidden; }
+  @media (min-width: 821px) { .app:not(.has-drawer) .drawer { visibility: hidden; } }
+  .wordmark { display: flex; align-items: center; gap: 10px; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.02em; }
+  .wordmark .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--tint); color: #fff; }
+  .wordmark .mark svg { width: 17px; height: 17px; }
+  .lead { max-width: 760px; margin: -6px 0 18px; color: var(--secondary); }
+  .page-head .field { width: 220px; }
+  .page-head select.field { width: auto; }
+  .mono, pre.code, textarea.code { font: 12.5px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  pre.code { margin: 0; padding: 12px var(--gap); overflow: auto; max-height: 460px; border-radius: var(--radius-sm); background: var(--fill); white-space: pre; }
+  .card > pre.code { margin: 0 var(--gap) var(--gap); }
+  textarea.code { min-height: 60vh; padding: 12px; }
+  .pad { padding: 0 var(--gap) var(--gap); }
+  .muted { color: var(--secondary); }
+  .toolbar .push { margin-left: auto; }
+  .menu-anchor { position: relative; }
+  .menu-anchor .menu { right: 0; top: calc(100% + 6px); }
 
-/* header */
-header{display:flex;gap:10px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;margin-right:6px}
-.brand span{font-size:20px}
-.doc{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
-details.menu{position:relative}
-details.menu summary{list-style:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;background:var(--panel)}
-details.menu summary::-webkit-details-marker{display:none}
-details.menu[open] summary{border-color:var(--acc)}
-details.menu .pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;z-index:20;min-width:230px;display:grid}
-details.menu .pop button{border:0;text-align:left;border-radius:6px;background:transparent}
-details.menu .pop button:hover{background:var(--soft)}
-details.menu .pop small{display:block;color:var(--mute)}
+  .drop { display: grid; justify-items: center; gap: 6px; margin: var(--gap); padding: 40px var(--gap); border: 1.5px dashed var(--separator); border-radius: var(--radius); background: var(--fill); text-align: center; cursor: pointer; transition: background .15s, border-color .15s, transform .1s ease-out; }
+  .drop:hover, body.dragging .drop { border-color: var(--tint); background: var(--tint-soft); }
+  .drop:active { transform: scale(.99); }
+  .drop .ico { width: 30px; height: 30px; color: var(--tint); }
+  .drop b { font-size: var(--fs-strong); }
+  body.dragging::after { content: "Drop the file to open it"; position: fixed; inset: 12px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--tint); border-radius: 16px; background: var(--tint-soft); color: var(--tint); font-size: var(--fs-drawer); font-weight: 700; pointer-events: none; }
 
-/* layout */
-main{display:grid;grid-template-columns:260px 1fr;min-height:0}
-main.noside{grid-template-columns:1fr}
-main.noside aside{display:none}
-aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-aside .head{padding:12px 12px 6px}
-aside .head b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);margin-bottom:6px}
-aside input{width:100%}
-#list{overflow:auto;flex:1;padding:4px 6px}
-#list button{display:flex;width:100%;border:0;background:transparent;border-radius:6px;padding:5px 8px;justify-content:space-between;gap:8px;text-align:left}
-#list button:hover{background:var(--soft)}
-#list button.sel{background:var(--acc-soft);color:var(--acc);font-weight:600}
-#list .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-aside .legend{padding:8px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
-section{display:flex;flex-direction:column;min-height:0;min-width:0}
-nav{display:flex;gap:2px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
-nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:11px 14px;white-space:nowrap;color:var(--mute);font-weight:500}
-nav button:hover{color:var(--ink)}
-nav button.on{color:var(--acc);border-bottom-color:var(--acc)}
-nav .cnt{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;font-size:11.5px;background:var(--crit-soft);color:var(--crit);font-weight:700}
-#bar{display:flex;gap:8px;padding:10px 16px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel)}
-#bar:empty{display:none}
-#hint{padding:8px 16px;font-size:13px;color:var(--mute);background:var(--soft);border-bottom:1px solid var(--line)}
-#hint:empty{display:none}
-#view{overflow:auto;flex:1;padding:18px;position:relative}
-#view.pan{cursor:grab}#view.grabbing{cursor:grabbing;user-select:none}
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 0 var(--gap) var(--gap); }
+  .step { padding: 14px; border-radius: var(--radius-sm); background: var(--fill); }
+  .step b { display: block; margin-bottom: 4px; }
+  .step .n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--tint); color: #fff; font-size: var(--fs-small); font-weight: 700; }
 
-/* bits */
-.chip{display:inline-flex;align-items:center;gap:6px;background:var(--acc-soft);color:var(--acc);border-radius:20px;padding:3px 4px 3px 12px;font-size:13px}
-.chip button{border:0;background:transparent;padding:0 8px;color:inherit;font-size:16px;line-height:1}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{border:0;border-radius:0;padding:6px 12px}
-.seg button.on{background:var(--acc);color:#fff}
-.b{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;border-radius:10px;margin-left:5px;line-height:18px;vertical-align:1px}
-.pk{background:#fff4d6;color:#8a5a00}.fk{background:var(--acc-soft);color:var(--acc)}.uq{background:#dcfae6;color:#067647}.nl{background:var(--soft);color:var(--mute)}
-[data-theme=dark] .pk{background:#3a2f14;color:#f5c451}[data-theme=dark] .uq{background:#123524;color:#47cd89}
-.lv-critical{background:var(--crit-soft);color:var(--crit)}.lv-warning{background:var(--warn-soft);color:var(--warn)}.lv-info{background:var(--info-soft);color:var(--info)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px}
-.dot.critical{background:var(--crit)}.dot.warning{background:var(--warn)}.dot.info{background:var(--info)}
-a.link{color:var(--acc);cursor:pointer;text-decoration:none;font-weight:500}a.link:hover{text-decoration:underline}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow)}
-.err{color:var(--crit)}
+  .issue { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 12px var(--gap); }
+  .issue + .issue { border-top: .5px solid var(--separator); }
+  .issue input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--tint); }
+  .issue .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .issue .head b { font-size: var(--fs-strong); }
+  .issue p { margin: 6px 0 0; }
+  .issue pre.code { margin-top: 8px; padding: 8px 10px; }
+  .issue .where { margin-top: 4px; color: var(--secondary); }
+  .issue.is-selected { background: var(--tint-soft); }
 
-/* welcome */
-.welcome{max-width:640px;margin:4vh auto;text-align:center}
-.welcome h2{font-size:26px;margin:0 0 6px}
-.drop{border:2px dashed var(--line);border-radius:14px;padding:34px;margin:22px 0 12px;cursor:pointer;background:var(--panel);display:grid;gap:4px;place-items:center}
-.drop:hover,body.dragging .drop{border-color:var(--acc);background:var(--acc-soft)}
-.drop .big{font-size:30px}
-.or{color:var(--mute);margin:10px 0;font-size:13px}
-.welcome textarea{width:100%;height:150px;font:12.5px/1.5 ui-monospace,Consolas,monospace;resize:vertical}
-.row{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
-.views{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:28px;text-align:left}
-.views div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
-.views b{display:block}
-body.dragging::after{content:"Drop to open";position:fixed;inset:12px;border:3px dashed var(--acc);border-radius:16px;background:rgba(59,91,219,.08);display:grid;place-items:center;font-size:22px;font-weight:700;color:var(--acc);pointer-events:none}
+  .canvas-card { position: relative; height: calc(100svh - var(--toolbar-h) - 150px); min-height: 360px; margin-bottom: 0; background: var(--canvas); }
+  .canvas-scroll { position: absolute; inset: 0; overflow: auto; cursor: grab; }
+  .canvas-scroll.grabbing { cursor: grabbing; user-select: none; }
+  .canvas-scroll .diagram { display: inline-block; padding: 24px; }
+  .canvas-scroll svg { max-width: none !important; }
+  .canvas-card .float-pill { position: absolute; right: 12px; bottom: 12px; align-items: center; }
+  .canvas-card .zoomv { min-width: 44px; text-align: center; color: var(--secondary); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+  .canvas-card .empty { position: absolute; inset: 0; align-content: center; }
 
-/* overview */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
-.stat{cursor:default}.stat.click{cursor:pointer}.stat.click:hover{border-color:var(--acc)}
-.stat .v{font-size:28px;font-weight:700;line-height:1.2}
-.stat .k{color:var(--mute);font-size:13px}
-.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.card h3{margin:0 0 4px;font-size:15px}
-.card>.mute{margin:0 0 12px;font-size:13px}
-.barrow{display:grid;grid-template-columns:minmax(90px,170px) 1fr 34px;gap:10px;align-items:center;padding:3px 0;font-size:13px}
-.barrow .track{background:var(--soft);border-radius:4px;height:8px}
-.barrow .fill{background:var(--acc);border-radius:4px;height:8px}
-.mini{padding:8px 0;border-top:1px solid var(--line);font-size:13px}
-.mini:first-of-type{border-top:0}
+  .tree details { margin: 0; }
+  .tree summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px var(--gap); cursor: pointer; list-style: none; }
+  .tree summary::-webkit-details-marker { display: none; }
+  .tree summary::before { content: ""; width: 7px; height: 7px; margin-right: 2px; border-right: 1.6px solid var(--secondary); border-bottom: 1.6px solid var(--secondary); transform: rotate(-45deg); transition: transform .2s var(--ease-out); }
+  .tree details[open] > summary::before { transform: rotate(45deg); }
+  .tree summary:hover { background: rgba(120,120,128,.06); }
+  .tree > details + details { border-top: .5px solid var(--separator); }
+  .tree .sub { margin: 0 var(--gap) 10px 26px; padding-left: 14px; border-left: 1.5px solid var(--separator); }
+  .tree .sub summary { padding: 6px 8px; border-radius: var(--radius-sm); }
+  .tree h4 { margin: 12px 0 4px; color: var(--secondary); font-size: var(--fs-small); font-weight: 600; }
+  .tree .col { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; }
+  .tree .note { padding: 4px 8px; color: var(--secondary); }
 
-/* diagram */
-.canvas{display:inline-block;padding:10px}
-.canvas svg{display:block;max-width:none!important}
-.zoomv{min-width:46px;text-align:center;font-size:13px;color:var(--mute)}
+  .table .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .table td.wrap { white-space: normal; min-width: 200px; }
+  .table td.code { font: 12px ui-monospace, Consolas, monospace; }
+  .rules td { white-space: normal; vertical-align: top; }
+  .rules td:first-child { min-width: 170px; font-weight: 600; }
 
-/* tree */
-.tree details{margin:3px 0}
-.tree summary{cursor:pointer;padding:6px 10px;border-radius:8px;list-style-position:outside}
-.tree>details>summary{background:var(--panel);border:1px solid var(--line)}
-.tree summary:hover{background:var(--soft)}
-.tree .meta{color:var(--mute);font-size:12.5px;margin-left:6px}
-.sub{margin:6px 0 10px 18px;border-left:2px solid var(--line);padding-left:14px}
-.sub h4{margin:10px 0 4px;font-size:11.5px;text-transform:uppercase;color:var(--mute);letter-spacing:.6px}
-.colrow{padding:2px 0}
-.colrow .t{color:var(--mute);font-size:12.5px;margin-left:6px}
+  .before-after b small { font-size: var(--fs-strong); color: var(--secondary); font-weight: 500; }
+  .banner { transform: translate(-50%, 160%); opacity: 0; transition: transform .45s var(--ease-out), opacity .3s; }
+  .banner.show { transform: translate(-50%, 0); opacity: 1; }
+  .spotlight .result .ico { color: var(--tint); }
 
-/* sheet */
-table.sheet{border-collapse:separate;border-spacing:0;font-size:13px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.sheet th,.sheet td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top;white-space:nowrap}
-.sheet th{position:sticky;top:-18px;background:var(--soft);z-index:1;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--mute);cursor:help}
-.sheet tr:hover td{background:var(--soft)}
-.sheet td.wrap{white-space:normal;min-width:180px}
-
-/* issues */
-.group{margin-bottom:22px}
-.group>h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
-.group>p{margin:2px 0 10px;color:var(--mute);font-size:13px}
-.issue{background:var(--panel);border:1px solid var(--line);border-left:4px solid;border-radius:10px;padding:12px 14px;margin-bottom:8px}
-.issue .title{font-weight:600}
-.issue .where{font-size:13px;margin:2px 0 6px}
-.fix{display:flex;gap:8px;align-items:flex-start;margin-top:8px;background:var(--soft);border-radius:8px;padding:8px 10px}
-.fix pre{margin:0;flex:1;white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace}
-.fix button{padding:3px 10px;font-size:12px}
-
-/* source */
-.source textarea{width:100%;height:62vh;font:12.5px/1.55 ui-monospace,Consolas,monospace;resize:vertical}
-pre.json{font-size:12px;overflow:auto;background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:8px;max-height:50vh}
-
-@media (max-width:820px){
-  main{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  aside{border-right:0;border-bottom:1px solid var(--line);max-height:170px}
-  aside .legend{display:none}
-  .views{grid-template-columns:1fr}
-  .doc{display:none}
-}
+  @media (max-width: 820px) {
+    .app.has-drawer .drawer { transform: none; transition: transform .45s var(--ease-out); }
+    .toolbar { flex-wrap: nowrap; }
+    .menu-anchor .lbl { display: none; }
+    .page-head .field { width: 100%; }
+    .canvas-card { height: 60svh; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand"><span>❄</span>Eskima</div>
-  <span class="doc" id="doc"></span>
-  <span class="spacer"></span>
-  <button data-act="open" title="Open a .sql or .json schema file">📂 Open file</button>
-  <details class="menu" id="exportMenu">
-    <summary>⬇ Export</summary>
-    <div class="pop">
-      <button data-act="xcsv">Excel (CSV)<small>Every column as a spreadsheet row</small></button>
-      <button data-act="svg">Diagram image (SVG)<small>The diagram as you see it now</small></button>
-      <button data-act="xjson">JSON<small>Parsed schema and all issues</small></button>
-    </div>
-  </details>
-  <button data-act="theme" class="ghost" title="Switch light / dark" aria-label="Switch light or dark theme" id="themeBtn"></button>
-  <input type="file" id="file" accept=".sql,.ddl,.json,.txt" hidden>
-</header>
-<main id="main">
-  <aside>
-    <div class="head"><b>Tables</b><input id="q" type="search" placeholder="Search tables…" aria-label="Search tables"></div>
-    <div id="list"></div>
-    <div class="legend">Click a table to focus on it.<br><span class="dot critical"></span>red number = critical issues · grey number = columns</div>
+<div class="app" id="app">
+  <aside class="sidebar" id="side">
+    <div class="sidebar-logo"><div class="wordmark"><span class="mark"><i data-lucide="database"></i></span>Eskima</div></div>
+    <div id="nav"></div>
   </aside>
-  <section>
-    <nav id="tabs"></nav>
-    <div id="hint"></div>
-    <div id="bar"></div>
-    <div id="view"></div>
-  </section>
-</main>
+  <div class="stage">
+    <header class="toolbar">
+      <button class="icon-btn" data-act="side" aria-label="Show or hide the menu"><i data-lucide="panel-left"></i></button>
+      <div class="toolbar-title"><h1 id="title"></h1><span id="subtitle"></span></div>
+      <button class="search-btn" data-act="spot" title="Find a table"><i data-lucide="search" class="ico"></i><span>Find a table</span><kbd>Ctrl K</kbd></button>
+      <div class="menu-anchor">
+        <button class="btn" data-act="exportMenu" aria-haspopup="true" aria-expanded="false" aria-label="Export" id="exportBtn"><i data-lucide="download" class="ico"></i><span class="lbl">Export</span></button>
+        <div class="menu" id="exportMenu" hidden>
+          <div class="menu-label">Download</div>
+          <button class="menu-item" data-act="xcsv"><span>Spreadsheet (CSV)<small>Every column, opens in Excel</small></span></button>
+          <button class="menu-item" data-act="xsvg"><span>Diagram image (SVG)<small>The diagram as it is drawn now</small></span></button>
+          <button class="menu-item" data-act="xjson"><span>Schema and issues (JSON)<small>For tools and scripts</small></span></button>
+        </div>
+      </div>
+    </header>
+    <main class="page" id="page"></main>
+  </div>
+  <aside class="drawer" aria-label="Table details" id="drawer">
+    <div class="grabber"></div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+</div>
+
+<div class="spotlight" id="spot" hidden>
+  <div class="spotlight-panel">
+    <div class="spotlight-field"><i data-lucide="search"></i><input id="spotQ" placeholder="Find a table" aria-label="Find a table"></div>
+    <ul class="results" id="spotResults"></ul>
+  </div>
+</div>
+<div class="banner" id="banner" role="status"><span id="bannerText"></span><button data-act="undo">Undo</button></div>
+<input type="file" id="file" accept=".sql,.ddl,.json,.txt" hidden>
 
 <script type="text/plain" id="sampleSql">
--- Sample: small commerce schema with a few deliberate problems for the audit
+-- Sample: a small shop with a few deliberate problems for the review
 CREATE TABLE users (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email VARCHAR(255) NOT NULL UNIQUE,
@@ -254,413 +204,448 @@ CREATE TABLE audit_log (
 </script>
 
 <script>
-const $ = s => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const view = $('#view'), bar = $('#bar');
+const plural = (n, w, p = w + 's') => `${n} ${n === 1 ? w : p}`;
+const icons = () => window.lucide?.createIcons({ attrs: { 'stroke-width': 1.75 } });
+const RULES = Eskima.RULES;
 
-const TABS = { overview: 'Overview', diagram: 'Diagram', tree: 'Tree', sheet: 'Spreadsheet', issues: 'Issues', source: 'Source' };
-const HINTS = {
-  overview: 'A quick health check of your database. Click any table name to explore it.',
-  er: 'Each box is a table and lists its columns. Lines show how tables link: <b>||</b> exactly one · <b>|o</b> zero or one · <b>o{</b> zero or many. Drag to move around, Ctrl + scroll to zoom.',
-  flow: 'Each box is a table; an arrow points to the table it links to. Red border = has a critical issue. Click a box to focus on it. Drag to move, Ctrl + scroll to zoom.',
-  tree: 'Open a table to see its columns, the tables it points to (parents) and the tables that point to it (children). Keep opening to follow the chain.',
-  sheet: 'Every column of every table, one per row — like a spreadsheet. Type to filter, or use Export → Excel.',
-  issues: 'Problems found automatically, most serious first. Each one explains the risk and gives a fix you can copy.',
-  source: 'The schema text. Edit it or paste a new one, then press Apply.',
+const PAGES = {
+  home: { title: 'Upload', icon: 'upload', group: '' },
+  overview: { title: 'Overview', icon: 'layout-dashboard', group: 'Your schema' },
+  diagram: { title: 'Diagram', icon: 'workflow', group: 'Your schema' },
+  tree: { title: 'Tree', icon: 'list-tree', group: 'Your schema' },
+  sheet: { title: 'Spreadsheet', icon: 'table', group: 'Your schema' },
+  issues: { title: 'Issues', icon: 'triangle-alert', group: 'Your schema' },
+  improved: { title: 'Improved schema', icon: 'circle-check-big', group: 'Your schema' },
+  raw: { title: 'Raw schema', icon: 'file-code', group: 'Your schema' },
+  how: { title: 'How it works', icon: 'circle-help', group: 'Help' },
+  settings: { title: 'Settings', icon: 'settings', group: 'Help' },
 };
 const LEVEL = {
-  critical: { label: 'Critical', desc: 'Can lose or corrupt data, or block growth. Fix before going live.', color: 'crit' },
-  warning: { label: 'Warning', desc: 'Will hurt speed or data quality as the system grows.', color: 'warn' },
-  info: { label: 'Suggestion', desc: 'Good practice. Cheap to do now, annoying to do later.', color: 'info' },
-};
-const RULE = {
-  'no-primary-key': 'Missing primary key', 'int-primary-key': 'ID column will run out of numbers', 'wide-table': 'Too many columns',
-  'no-audit-timestamps': 'No created / updated time', 'duplicate-index': 'Duplicate index', 'fk-missing-table': 'Links to a table that does not exist',
-  'fk-missing-column': 'Links to a column that does not exist', 'fk-type-mismatch': 'Linked columns have different types',
-  'fk-not-indexed': 'Link column has no index', 'fk-no-on-delete': 'No rule for what happens on delete', 'float-money': 'Money stored as a floating-point number',
-  'date-as-string': 'Date stored as text', 'implicit-relation': 'Looks like a link but is not enforced', 'multi-value-column': 'List of values in one column',
-  'reserved-word': 'Name is a reserved SQL word', 'enum-type': 'ENUM is hard to extend', 'timestamp-type': 'TIMESTAMP type has limits',
-  'likely-unique': 'Should probably be unique', 'mixed-naming': 'Inconsistent naming style',
+  critical: { label: 'Critical', chip: 'bad', desc: 'Can lose or corrupt data, or block the system from growing. Fix before going live.' },
+  warning: { label: 'Warning', chip: 'warn', desc: 'Will hurt speed or data quality as the system grows. Fix soon.' },
+  info: { label: 'Suggestion', chip: 'tint', desc: 'Good practice. Cheap to do now, harder later.' },
 };
 
 let src = '', docName = '', model = { tables: [] }, findings = [], inbound = new Map(), err = '';
-let tab = 'overview', mode = 'er', focus = null, depth = 1, zoom = null, seq = 0, level = 'all', issueQ = '';
+let page = 'home', mode = 'er', focus = '', depth = 1, zoom = null, seq = 0, level = 'all', onlyIssues = false;
+const query = { issues: '', sheet: '', tree: '' };
+let selected = new Set(), result = null, dialect = 'postgres', drawerTable = null, undoFn = null;
 
-const theme = () => document.documentElement.dataset.theme;
-function initMermaid() {
-  window.mermaid?.initialize({
-    startOnLoad: false, securityLevel: 'strict', maxTextSize: 1e8, maxEdges: 1e5,
-    theme: theme() === 'dark' ? 'dark' : 'neutral', er: { useMaxWidth: false }, flowchart: { useMaxWidth: false },
-  });
-  $('#themeBtn').textContent = theme() === 'dark' ? '☀' : '☾';
-}
-initMermaid();
-
-function load(text, name) {
-  src = text; docName = name || docName || 'Pasted schema';
-  try { localStorage.setItem('eskima', text); localStorage.setItem('eskima-name', docName); } catch {}
+// ---------- data ----------
+function load(text, name, stay) {
   try { model = Eskima.parse(text); findings = Eskima.audit(model); err = ''; }
-  catch (e) { model = { tables: [] }; findings = []; err = e.message; }
+  catch (e) { err = e.message; return render(); }
+  src = text; docName = name || 'Pasted schema';
   inbound = new Map(model.tables.map(t => [t.name, []]));
   for (const t of model.tables) for (const f of t.fks) if (!f.missing) inbound.get(f.ref).push({ t, f });
-  focus = null; zoom = null; level = 'all'; issueQ = '';
-  if (tab === 'source' && !err) tab = 'overview';
-  if (err) tab = 'source';
+  dialect = Eskima.dialectOf(text); selected = new Set(); result = null; focus = ''; zoom = null; drawerTable = null;
+  try { localStorage.setItem('eskima.src', text); localStorage.setItem('eskima.name', docName); } catch {}
+  if (!stay && model.tables.length) return go('overview');
   render();
 }
+const has = () => model.tables.length > 0;
 const degree = t => t.fks.length + (inbound.get(t.name) || []).length;
 const tableOf = n => model.tables.find(t => t.name === n);
 const issuesOf = n => findings.filter(f => f.table === n);
 const count = (fs, l) => fs.filter(f => f.level === l).length;
-const tlink = n => `<a class="link" data-act="focus" data-t="${esc(n)}">${esc(n)}</a>`;
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const chipFor = l => `<span class="chip ${LEVEL[l].chip}">${LEVEL[l].label}</span>`;
+const tchip = n => `<button class="link-chip" data-act="table" data-t="${esc(n)}">${esc(n)}</button>`;
 
+// ---------- shell ----------
+function go(p) { location.hash = '#/' + p; }
+addEventListener('hashchange', () => { page = PAGES[location.hash.slice(2)] ? location.hash.slice(2) : 'home'; closeSide(); render(); $('#page').scrollTop = 0; });
+
+function render() {
+  renderNav();
+  $('#title').textContent = PAGES[page].title;
+  $('#subtitle').textContent = has() ? `${docName} · ${plural(model.tables.length, 'table')}` : 'No schema loaded yet';
+  const needs = PAGES[page].group === 'Your schema' && page !== 'raw';
+  $('#page').innerHTML = needs && !has() ? noSchema() : VIEWS[page]();
+  AFTER[page]?.();
+  renderDrawer();
+  icons();
+}
+
+function renderNav() {
+  const crit = count(findings, 'critical');
+  const extra = { issues: findings.length ? `<span class="count">${findings.length}</span>` : '', improved: selected.size ? `<span class="count">${selected.size}</span>` : '' };
+  let html = '', group = null;
+  for (const [k, p] of Object.entries(PAGES)) {
+    if (p.group !== group) { if (group !== null) html += '</nav>'; html += (p.group ? `<div class="nav-label">${p.group}</div>` : '') + '<nav class="nav">'; group = p.group; }
+    html += `<button class="nav-item" data-act="go" data-p="${k}" ${k === page ? 'aria-current="true"' : ''}><i data-lucide="${p.icon}" class="ico"></i>${p.title}${extra[k] || ''}</button>`;
+  }
+  $('#nav').innerHTML = html + '</nav>' + (crit ? `<div class="stats" style="margin-top:auto"><div><span>Critical issues</span><b style="color:var(--red)">${crit}</b></div></div>` : '');
+}
+
+const head = (title, badge, tools = '') => `<div class="page-head"><h2>${title}${badge != null ? `<span class="count-badge">${badge}</span>` : ''}</h2>${tools}</div>`;
+const noSchema = () => `${head(PAGES[page].title)}<div class="card"><div class="empty"><h3>No schema loaded</h3>
+  <p>Upload a .sql or .json file, paste a schema, or try the sample to see this page.</p>
+  <div class="empty-actions"><button class="btn" data-act="sample">Try the sample</button><button class="btn primary" data-act="go" data-p="home">Upload a schema</button></div></div></div>`;
+
+// ---------- pages ----------
+const VIEWS = {
+  home() {
+    const crit = count(findings, 'critical');
+    return head('Upload a schema') + `<p class="lead">See your database as a diagram, a tree or a spreadsheet, find the problems that will hurt later, and get an improved schema with the fixes you choose.</p>
+    ${has() ? `<div class="card"><div class="card-head"><h3>Current schema</h3><span>Saved in this browser</span></div>
+      <div class="kv-list"><div class="kv"><span>File</span><span>${esc(docName)}</span></div><div class="kv"><span>Tables</span><span>${model.tables.length}</span></div>
+      <div class="kv"><span>Issues</span><span>${findings.length ? `${crit} critical, ${count(findings, 'warning')} warnings, ${count(findings, 'info')} suggestions` : 'None'}</span></div></div>
+      <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn" data-act="go" data-p="issues">See issues</button><button class="btn primary" data-act="go" data-p="overview">Review schema</button></div></div>` : ''}
+    <div class="card"><div class="card-head"><h3>${has() ? 'Load a different schema' : 'Your schema file'}</h3><span>.sql or .json</span></div>
+      <div class="drop" data-act="open" role="button" tabindex="0"><i data-lucide="upload" class="ico"></i><b>Drop a file here, or click to choose one</b><span class="muted">MySQL, PostgreSQL, SQLite and SQL Server CREATE TABLE scripts, or Eskima JSON</span></div>
+      <div class="pad"><label class="muted" for="pasteBox" style="display:block;margin-bottom:6px;font-size:var(--fs-small);font-weight:500">Or paste it</label>
+        <textarea class="field code" id="pasteBox" style="min-height:140px" spellcheck="false" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL&#10;);"></textarea>
+        ${err ? `<p class="form-error">This schema could not be read: ${esc(err)}. Check the SQL near that point and try again.</p>` : ''}
+        <div class="form-actions" style="margin-top:12px"><button class="btn" data-act="sample">Try the sample</button><button class="btn primary" data-act="paste">Show my schema</button></div></div></div>
+    <p class="muted">Your schema never leaves this browser. <a href="#/how" class="link-chip" style="text-decoration:none">How it works</a></p>`;
+  },
+
+  overview() {
+    const ts = model.tables, c = count(findings, 'critical'), w = count(findings, 'warning'), i = count(findings, 'info');
+    const flagged = ts.filter(t => issuesOf(t.name).some(f => f.level !== 'info')).length;
+    const top = [...ts].sort((a, b) => degree(b) - degree(a)).slice(0, 8).filter(degree);
+    const attention = ts.map(t => [t, issuesOf(t.name)]).filter(([, fs]) => fs.some(f => f.level !== 'info'))
+      .sort((a, b) => count(b[1], 'critical') * 100 + count(b[1], 'warning') - count(a[1], 'critical') * 100 - count(a[1], 'warning')).slice(0, 8);
+    const lonely = ts.length > 1 ? ts.filter(t => !degree(t)) : [];
+    const autos = findings.filter(f => f.auto).length;
+    return head('Overview') + `<p class="lead">A health check of ${esc(docName)}. Click any table to see its details.</p>
+    <div class="stat-grid">
+      <div class="stat"><span>Tables</span><b>${ts.length}</b><small>${ts.reduce((n, t) => n + t.columns.length, 0)} columns, ${ts.reduce((n, t) => n + t.fks.length, 0)} links</small><span class="meter"><span style="width:${ts.length ? Math.round((ts.length - flagged) / ts.length * 100) : 0}%"></span></span></div>
+      <div class="stat"><span>Critical issues</span><b style="color:${c ? 'var(--red)' : 'var(--green)'}">${c}</b><small>${c ? 'Fix before going live' : 'Nothing will break data'}</small><span class="meter"><span style="width:${Math.min(100, c * 10)}%;background:var(--red)"></span></span></div>
+      <div class="stat"><span>Warnings</span><b style="color:${w ? 'var(--orange)' : 'var(--green)'}">${w}</b><small>${i} suggestions as well</small><span class="meter"><span style="width:${Math.min(100, w * 5)}%;background:var(--orange)"></span></span></div>
+      <div class="stat"><span>Fixable automatically</span><b>${autos}</b><small>of ${findings.length} issues</small><span class="meter"><span style="width:${findings.length ? autos / findings.length * 100 : 0}%"></span></span></div>
+    </div>
+    <div class="card"><div class="card-head"><h3>Fix these first</h3><span>${c} critical</span></div>
+      ${c ? `<table class="table log"><tbody>${findings.filter(f => f.level === 'critical').slice(0, 6).map(f => `<tr><td style="width:1%">${chipFor(f.level)}</td><td>${esc(RULES[f.rule].title)}${f.column ? ` in <b>${esc(f.column)}</b>` : ''}<span class="what-more">${esc(f.msg)}</span></td><td class="when">${tchip(f.table)}</td></tr>`).join('')}</tbody></table>
+        <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn primary" data-act="go" data-p="issues">Review and choose fixes</button></div>`
+        : '<div class="empty good"><h3>No critical problems</h3><p>Nothing here will lose or corrupt data. Check the warnings next.</p></div>'}</div>
+    <div class="card"><div class="card-head"><h3>Tables needing attention</h3><span>${attention.length ? 'Most serious first' : 'All clear'}</span></div>
+      ${attention.length ? `<div class="table-wrap"><table class="table clickable"><thead><tr><th>Table</th><th class="r">Critical</th><th class="r">Warnings</th><th class="r opt-1">Columns</th><th></th></tr></thead><tbody>
+        ${attention.map(([t, fs]) => `<tr data-act="table" data-t="${esc(t.name)}"><th>${esc(t.name)}</th><td class="r">${count(fs, 'critical') || '–'}</td><td class="r">${count(fs, 'warning') || '–'}</td><td class="r opt-1">${t.columns.length}</td><td class="chev">›</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="empty good"><h3>No tables need attention</h3><p>Only suggestions remain.</p></div>'}</div>
+    <div class="card"><div class="card-head"><h3>Most connected tables</h3><span>The core of the system</span></div>
+      ${top.length ? `<div class="table-wrap"><table class="table clickable"><thead><tr><th>Table</th><th class="r">Points to</th><th class="r">Pointed to by</th><th></th></tr></thead><tbody>
+        ${top.map(t => `<tr data-act="table" data-t="${esc(t.name)}"><th>${esc(t.name)}</th><td class="r">${t.fks.length}</td><td class="r">${inbound.get(t.name).length}</td><td class="chev">›</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="empty"><h3>No links between tables</h3><p>None of the tables point to each other with a foreign key.</p></div>'}</div>
+    ${lonely.length ? `<div class="card"><div class="card-head"><h3>Not linked to anything</h3><span>${lonely.length}</span></div><p class="pad muted" style="margin:0">These tables have no links in or out. That is fine for logs and settings, and a missing relationship otherwise.</p><div class="pad chips" style="display:flex;flex-wrap:wrap;gap:6px">${lonely.slice(0, 30).map(t => tchip(t.name)).join('')}</div></div>` : ''}`;
+  },
+
+  diagram() {
+    return head('Diagram', null, `
+      <div class="segmented mini" role="group" aria-label="Diagram style"><button data-act="mode" data-mode="er" aria-pressed="${mode === 'er'}">Detailed</button><button data-act="mode" data-mode="flow" aria-pressed="${mode === 'flow'}">Simple</button></div>
+      <select class="field" id="focusSel" aria-label="Centre on a table"><option value="">All tables</option>${model.tables.map(t => `<option ${t.name === focus ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+      ${focus ? `<select class="field" id="depthSel" aria-label="How far out">${[[1, 'Direct links'], [2, 'Two steps out'], [3, 'Three steps out'], [99, 'Everything connected']].map(([d, l]) => `<option value="${d}" ${d === depth ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}`)
+      + `<p class="lead">${mode === 'er' ? 'Each box is a table with its columns. Lines show how tables link: two bars mean exactly one, a circle means optional, the fork means many.' : 'Each box is a table; arrows point to the table it links to. A red border means the table has a critical issue.'} Click a table for details. Drag to move around, Ctrl + scroll to zoom.</p>
+      <div class="card canvas-card"><div class="canvas-scroll" id="canvas"><div class="empty"><p>Drawing the diagram…</p></div></div>
+        <div class="float-pill"><button class="icon-btn" data-act="zout" aria-label="Zoom out"><i data-lucide="minus"></i></button><span class="zoomv" id="zoomv"></span><button class="icon-btn" data-act="zin" aria-label="Zoom in"><i data-lucide="plus"></i></button><span class="sep"></span><button class="icon-btn" data-act="fit" aria-label="Fit to screen"><i data-lucide="maximize"></i></button></div></div>`;
+  },
+
+  tree() {
+    const q = query.tree.toLowerCase();
+    const n = focus ? 1 : model.tables.filter(t => t.name.toLowerCase().includes(q)).length;
+    return head('Tree', n, `<input class="field" type="search" id="treeQ" placeholder="Filter tables" aria-label="Filter tables" value="${esc(query.tree)}">
+      <span class="push"></span><button class="btn" data-act="collapse">Close all</button><button class="btn" data-act="expand">Open all</button>`)
+      + `<p class="lead">Open a table to see its columns, the tables it points to (parents) and the tables that point to it (children). Keep opening to follow the chain as far as you need.</p>
+      <div class="card tree" id="tree"></div>`;
+  },
+
+  sheet() {
+    return head('Spreadsheet', sheetRows().length, `<input class="field" type="search" id="sheetQ" placeholder="Filter rows" aria-label="Filter rows" value="${esc(query.sheet)}">
+      <label class="muted" style="display:flex;align-items:center;gap:8px"><input type="checkbox" class="toggle" id="onlyIssues" ${onlyIssues ? 'checked' : ''}>Only rows with issues</label>
+      <span class="push"></span><button class="btn" data-act="xcsv"><i data-lucide="download" class="ico"></i>Download CSV</button>`)
+      + `<p class="lead">Every column of every table, one per row. Hover a heading to see what it means.</p>
+      <div class="card"><div class="table-wrap"><table class="table"><thead><tr>${SHEET.map(([h, tip], i) => `<th title="${tip}" class="${i === 6 ? 'opt-1' : ''}">${h}</th>`).join('')}</tr></thead><tbody id="sheetBody"></tbody></table></div><p class="table-note" id="sheetNote"></p></div>`;
+  },
+
+  issues() {
+    const fs = filteredIssues(), autos = findings.filter(f => f.auto);
+    return head('Issues', findings.length, `
+      <div class="segmented mini" role="group" aria-label="Show">${['all', 'critical', 'warning', 'info'].map(l => `<button data-act="level" data-level="${l}" aria-pressed="${l === level}">${l === 'all' ? 'All' : LEVEL[l].label} ${l === 'all' ? findings.length : count(findings, l)}</button>`).join('')}</div>
+      <input class="field" type="search" id="issueQ" placeholder="Search issues" aria-label="Search issues" value="${esc(query.issues)}">
+      <span class="push"></span><button class="btn" data-act="selectAll" ${autos.length ? '' : 'disabled'}>${selected.size === autos.length && autos.length ? 'Clear selection' : `Select all ${autos.length} automatic fixes`}</button>
+      <button class="btn primary" data-act="go" data-p="improved" ${selected.size ? '' : 'disabled'}>Review ${plural(selected.size, 'fix', 'fixes')}</button>`)
+      + `<p class="lead">Tick the fixes you want. Eskima builds a migration script and an improved schema from them on the next page, and nothing changes until you confirm. Issues marked "Fix by hand" need a decision only you can make.</p>`
+      + (fs.length ? ['critical', 'warning', 'info'].map(l => {
+        const g = fs.filter(f => f.level === l);
+        return g.length ? `<div class="card"><div class="card-head"><h3>${LEVEL[l].label}</h3><span>${g.length}</span></div><p class="pad muted" style="margin:0;padding-bottom:4px">${LEVEL[l].desc}</p>
+          ${g.map(f => `<div class="issue ${selected.has(f.id) ? 'is-selected' : ''}">
+            ${f.auto ? `<input type="checkbox" data-sel="${esc(f.id)}" ${selected.has(f.id) ? 'checked' : ''} aria-label="Select this fix" id="c-${esc(f.id)}">` : '<span></span>'}
+            <div><div class="head"><label for="c-${esc(f.id)}"><b>${esc(RULES[f.rule].title)}</b></label>${f.auto ? '<span class="chip ok">Automatic fix</span>' : '<span class="chip">Fix by hand</span>'}</div>
+              <div class="where">${f.table === '(schema)' ? 'Whole schema' : tchip(f.table)}${f.column ? ` column <b>${esc(f.column)}</b>` : ''}</div>
+              <p>${esc(f.msg)}</p>${f.fix ? `<pre class="code">${esc(f.fix)}</pre>` : ''}</div></div>`).join('')}</div>` : '';
+      }).join('') : `<div class="card"><div class="empty ${findings.length ? '' : 'good'}"><h3>${findings.length ? 'Nothing matches' : 'No issues found'}</h3><p>${findings.length ? 'Try another search or show all levels.' : 'This schema passes every automatic check. The Claude skill can still review it against your app.'}</p></div></div>`);
+  },
+
+  improved() {
+    const chosen = findings.filter(f => selected.has(f.id));
+    if (!chosen.length) return head('Improved schema') + `<p class="lead">Your schema with the fixes you choose applied, plus a migration script to update an existing database.</p>
+      <div class="card"><div class="empty"><h3>No fixes selected yet</h3><p>Pick the fixes you want on the Issues page, or take every automatic fix at once.</p>
+      <div class="empty-actions"><button class="btn" data-act="selectAllGo" ${findings.some(f => f.auto) ? '' : 'disabled'}>Select all automatic fixes</button><button class="btn primary" data-act="go" data-p="issues">Choose fixes</button></div></div></div>`;
+    const before = l => count(findings, l), after = l => result?.after ? count(result.after, l) : null;
+    return head('Improved schema', null, `<span class="push"></span><label class="muted" for="dialectSel">Database</label>
+      <select class="field" id="dialectSel"><option value="postgres" ${dialect === 'postgres' ? 'selected' : ''}>PostgreSQL</option><option value="mysql" ${dialect === 'mysql' ? 'selected' : ''}>MySQL / MariaDB</option></select>`)
+      + `<p class="lead">Step 1: check the fixes. Step 2: confirm. Eskima then shows a migration script for a database that already exists and the full improved schema for new installs. Nothing runs by itself: you copy the SQL and run it.</p>
+      <div class="card"><div class="card-head"><h3>Selected fixes</h3><span>${chosen.length}</span></div>
+        <table class="table log"><tbody>${chosen.map(f => `<tr><td style="width:1%">${chipFor(f.level)}</td><td>${esc(RULES[f.rule].title)}${f.column ? ` in <b>${esc(f.column)}</b>` : ''}<span class="what-more">${esc(RULES[f.rule].auto)}</span></td><td class="when">${tchip(f.table)}</td><td style="width:1%"><button class="icon-btn" data-act="unselect" data-id="${esc(f.id)}" aria-label="Remove this fix"><i data-lucide="x"></i></button></td></tr>`).join('')}</tbody></table>
+        <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn" data-act="go" data-p="issues">Change selection</button>
+          <button class="btn primary" data-act="confirm">${result ? 'Rebuild with these fixes' : `Confirm ${plural(chosen.length, 'fix', 'fixes')}`}</button></div></div>
+      ${result ? `
+      <div class="stat-grid before-after">${['critical', 'warning', 'info'].map(l => `<div class="stat"><span>${{ critical: 'Critical issues', warning: 'Warnings', info: 'Suggestions' }[l]}</span><b>${after(l) ?? '–'} <small>was ${before(l)}</small></b><small>${after(l) == null ? 'Available for SQL input' : after(l) < before(l) ? `${before(l) - after(l)} fixed` : 'No change'}</small></div>`).join('')}</div>
+      <div class="card"><div class="card-head"><h3>Migration script</h3><span>For a database that already exists</span></div>
+        <pre class="code" id="migration">${esc(result.migration)}</pre>
+        <div class="card-actions" style="justify-content:flex-end"><button class="btn" data-act="copy" data-src="migration">Copy</button><button class="btn" data-act="dl" data-src="migration">Download .sql</button></div></div>
+      <div class="card"><div class="card-head"><h3>Improved schema</h3><span>Your file with the fixes applied</span></div>
+        ${result.schema ? `<pre class="code" id="schemaOut">${esc(result.schema)}</pre>
+        <div class="card-actions" style="justify-content:flex-end"><button class="btn" data-act="copy" data-src="schemaOut">Copy</button><button class="btn" data-act="dl" data-src="schemaOut">Download .sql</button><button class="btn primary" data-act="useImproved">Open it in Eskima</button></div>`
+        : '<div class="empty"><h3>Only the migration script is available</h3><p>The full improved schema is built from SQL input. This schema was loaded as JSON.</p></div>'}</div>` : ''}`;
+  },
+
+  raw() {
+    return head('Raw schema', null, `<span class="push"></span><button class="btn" data-act="open">Open a file</button><button class="btn primary" data-act="apply">Apply changes</button>`)
+      + `<p class="lead">The schema exactly as you gave it. Edit it here and press Apply changes to see the result in every view.</p>
+      ${err ? `<p class="form-error">This schema could not be read: ${esc(err)}. Fix the SQL and apply again.</p>` : ''}
+      <div class="card"><div class="pad" style="padding-top:var(--gap)"><textarea class="field code" id="rawSrc" spellcheck="false" aria-label="Schema text">${esc(src)}</textarea></div></div>
+      <div class="card"><details><summary class="card-head" style="cursor:pointer;list-style:none"><h3>What Eskima understood</h3><span>Show</span></summary><pre class="code" style="margin:0 var(--gap) var(--gap)">${esc(JSON.stringify(model, null, 2))}</pre></details></div>`;
+  },
+
+  how() {
+    const rows = Object.entries(RULES).sort((a, b) => ['critical', 'warning', 'info'].indexOf(a[1].level) - ['critical', 'warning', 'info'].indexOf(b[1].level));
+    return head('How it works') + `<p class="lead">Eskima reads your schema, runs a fixed set of checks on every table and column, ranks what it finds by how much damage it can do, and turns the fixes you pick into SQL.</p>
+    <div class="card"><div class="card-head"><h3>From file to improved schema</h3><span>Four steps</span></div><div class="steps">
+      <div class="step"><b><span class="n">1</span>Read</b>Your CREATE TABLE, CREATE INDEX and ALTER TABLE statements become a list of tables, columns, keys, links and indexes. Nothing is sent anywhere.</div>
+      <div class="step"><b><span class="n">2</span>Check</b>Every table and column is compared against ${Object.keys(RULES).length} rules taken from the Eskima schema standards. Each rule looks for one specific pattern.</div>
+      <div class="step"><b><span class="n">3</span>Rank</b>Each rule has a fixed level, decided by what happens if it is ignored: lost or wrong data is critical, slow or messy growth is a warning, the rest is a suggestion.</div>
+      <div class="step"><b><span class="n">4</span>Fix</b>You tick the fixes you want and confirm. Eskima writes a migration script and patches your original file, keeping its comments and constraints.</div></div></div>
+    <div class="card"><div class="card-head"><h3>How it decides what is critical</h3><span>The level belongs to the rule</span></div>
+      <table class="table log"><tbody>${Object.entries(LEVEL).map(([l, v]) => `<tr><td style="width:1%">${chipFor(l)}</td><td>${v.desc}<span class="what-more">${rows.filter(([, r]) => r.level === l).map(([, r]) => r.title).join(' · ')}</span></td></tr>`).join('')}</tbody></table>
+      <p class="table-note">The same pattern always gets the same level, so results are repeatable. The levels follow one question: what breaks if nobody fixes this, and how hard is it to undo later?</p></div>
+    <div class="card"><div class="card-head"><h3>Every rule</h3><span>${rows.length} rules</span></div>
+      <div class="table-wrap"><table class="table rules"><thead><tr><th>Rule</th><th>Level</th><th>What it looks for</th><th class="opt-1">Why it matters</th><th>Automatic fix</th></tr></thead>
+      <tbody>${rows.map(([, r]) => `<tr><td>${esc(r.title)}</td><td>${chipFor(r.level)}</td><td>${esc(r.checks)}</td><td class="opt-1">${esc(r.why)}</td><td>${r.auto ? esc(r.auto) : '<span class="muted">Fix by hand: it needs a decision about your data</span>'}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>Before you run a fix</h3></div><table class="table log"><tbody>
+      <tr><td>The migration script is for a database that already has data. Run it on a copy or a staging database first, and back up production.</td></tr>
+      <tr><td>Changing a column's type rewrites the table. On very large tables, add a new column, copy the data across in batches, then switch over.</td></tr>
+      <tr><td>Some fixes fail on purpose when the data is already wrong, for example a unique index when duplicates exist. The script says how to find those rows.</td></tr></tbody></table></div>
+    <div class="card"><div class="card-head"><h3>What the automatic checks cannot see</h3></div><table class="table log"><tbody>
+      <tr><td>Whether the tables match what your app really does: missing entities, wrong one-to-many or many-to-many choices, what should happen when something is deleted.</td></tr>
+      <tr><td>How the data is used: which queries need which indexes, how big each table will get, multi-tenant data separation, personal data and retention.</td></tr>
+      <tr><td>The Eskima skill for Claude covers these. It reads your app's code first, then reviews the schema against the same standards and explains each change.</td></tr></tbody></table></div>`;
+  },
+
+  settings() {
+    const cur = localStorage.getItem('app.theme') || 'system';
+    return head('Settings') + `<div class="card card-pad"><h3 style="margin:0 0 14px;font-size:var(--fs-title)">Appearance</h3>
+      <div class="tiles" role="radiogroup" aria-label="Appearance">${['light', 'dark', 'system'].map(t => `<button class="tile" role="radio" aria-checked="${t === cur}" data-act="theme" data-theme="${t}"><span class="tile-art ${t}"><i></i><i></i><i></i></span><span class="tile-label">${t[0].toUpperCase() + t.slice(1)}</span></button>`).join('')}</div></div>
+      ${has() ? `<div class="card"><button class="row-danger" data-act="forget">Remove the saved schema from this browser</button></div>` : ''}`;
+  },
+};
+
+const AFTER = {
+  diagram: drawDiagram,
+  tree() {
+    const q = query.tree.toLowerCase(), tree = $('#tree');
+    const roots = focus ? [tableOf(focus)] : model.tables.filter(t => t.name.toLowerCase().includes(q));
+    roots.forEach(t => tree.append(treeNode(t, [])));
+    if (!roots.length) tree.innerHTML = '<div class="empty"><h3>No table matches</h3><p>Try a shorter name.</p></div>';
+    if (focus) tree.querySelector('details').open = true;
+    $('#treeQ').oninput = e => { query.tree = e.target.value; focus = ''; tree.innerHTML = ''; AFTER.tree(); };
+  },
+  sheet() {
+    const draw = () => {
+      const q = query.sheet.toLowerCase(), rows = sheetRows(), shown = rows.filter(r => (!onlyIssues || r.fs.length) && r.cells.join(' ').toLowerCase().includes(q));
+      $('#sheetBody').innerHTML = shown.map(r => `<tr><th>${tchip(r.cells[0])}</th><td class="code">${esc(r.cells[1])}</td><td>${esc(r.cells[2])}</td><td>${r.cells[3]}</td><td>${r.cells[4] ? '<span class="chip strong">PK</span>' : ''}</td><td>${esc(r.cells[5])}</td><td class="opt-1">${esc(r.cells[6])}</td><td>${r.cells[7]}</td><td class="wrap"><span class="chips">${r.fs.map(f => `<span class="chip ${LEVEL[f.level].chip}" title="${esc(f.msg)}">${esc(RULES[f.rule].title)}</span>`).join('')}</span></td></tr>`).join('')
+        || `<tr><td colspan="9"><div class="empty"><h3>No rows match</h3><p>Clear the filter to see every column.</p></div></td></tr>`;
+      $('#sheetNote').textContent = `Showing ${shown.length} of ${rows.length} columns`;
+    };
+    $('#sheetQ').oninput = e => { query.sheet = e.target.value; draw(); };
+    $('#onlyIssues').onchange = e => { onlyIssues = e.target.checked; draw(); };
+    draw();
+  },
+  issues() {
+    const q = $('#issueQ');
+    q.oninput = () => { query.issues = q.value; const p = q.selectionStart; render(); const n = $('#issueQ'); n.focus(); n.setSelectionRange(p, p); };
+  },
+  improved() { const d = $('#dialectSel'); if (d) d.onchange = () => { dialect = d.value; result = null; render(); }; },
+};
+
+function filteredIssues() {
+  const q = query.issues.toLowerCase();
+  return findings.filter(f => (level === 'all' || f.level === level) && (!q || `${f.table} ${f.column} ${f.msg} ${RULES[f.rule].title}`.toLowerCase().includes(q)));
+}
+
+// ---------- diagram ----------
+const mid = s => s.replace(/\W/g, '_').replace(/^(\d)/, '_$1');
+const quote = s => String(s).replace(/"/g, "'");
 function visible() {
   if (!focus) return model.tables;
   const nb = new Map(model.tables.map(t => [t.name, new Set()]));
   for (const t of model.tables) for (const f of t.fks) if (!f.missing) { nb.get(t.name).add(f.ref); nb.get(f.ref).add(t.name); }
   const keep = new Set([focus]);
   let frontier = [focus];
-  for (let i = 0; i < depth && frontier.length; i++)
-    frontier = frontier.flatMap(n => [...nb.get(n)].filter(x => !keep.has(x) && keep.add(x)));
+  for (let i = 0; i < depth && frontier.length; i++) frontier = frontier.flatMap(n => [...nb.get(n)].filter(x => !keep.has(x) && keep.add(x)));
   return model.tables.filter(t => keep.has(t.name));
 }
-
-// ---------- shell ----------
-function render() {
-  const has = model.tables.length > 0;
-  $('#main').classList.toggle('noside', !has);
-  $('#doc').textContent = has ? `${docName} · ${plural(model.tables.length, 'table')}` : '';
-  const crit = count(findings, 'critical');
-  $('#tabs').innerHTML = has || err ? Object.entries(TABS).map(([k, v]) =>
-    `<button data-act="tab" data-tab="${k}" class="${k === tab ? 'on' : ''}">${v}${k === 'issues' && crit ? `<span class="cnt">${crit}</span>` : ''}</button>`).join('') : '';
-  $('#hint').innerHTML = has ? HINTS[tab === 'diagram' ? mode : tab] : '';
-  renderList();
-  bar.innerHTML = '';
-  view.classList.remove('pan');
-  if (!has && tab !== 'source') return renderWelcome();
-  ({ overview: renderOverview, diagram: renderDiagram, tree: renderTree, sheet: renderSheet, issues: renderIssues, source: renderSource })[tab]();
-}
-
-function renderList() {
-  const q = $('#q').value.toLowerCase();
-  const ts = model.tables.filter(t => t.name.toLowerCase().includes(q));
-  $('#list').innerHTML = ts.map(t => {
-    const c = count(issuesOf(t.name), 'critical');
-    return `<button data-act="pick" data-t="${esc(t.name)}" class="${t.name === focus ? 'sel' : ''}" title="${esc(t.name)} — ${plural(t.columns.length, 'column')}${c ? `, ${plural(c, 'critical issue')}` : ''}">
-      <span class="n">${esc(t.name)}</span>${c ? `<span class="b lv-critical">${c}</span>` : `<span class="mute small">${t.columns.length}</span>`}</button>`;
-  }).join('') || (model.tables.length ? '<p class="mute small" style="padding:8px">No table matches.</p>' : '');
-}
-
-const focusChip = () => focus ? `<span class="chip">Focused on <b>${esc(focus)}</b><button data-act="unfocus" title="Show all tables" aria-label="Clear focus">×</button></span>` : '';
-
-// ---------- welcome ----------
-function renderWelcome() {
-  view.innerHTML = `<div class="welcome">
-    <h2>See your database at a glance</h2>
-    <p class="mute">Load a schema to get a diagram, a tree, a spreadsheet view and a list of problems with ready-to-use fixes.</p>
-    <div class="drop" data-act="open" role="button" tabindex="0"><div class="big">⬆</div><b>Drop a .sql or .json file here</b><span class="mute small">or click to choose a file</span></div>
-    <div class="or">— or paste your schema —</div>
-    <textarea id="pasteBox" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL UNIQUE&#10;);" spellcheck="false"></textarea>
-    <div class="row"><button class="primary" data-act="paste">Show my schema</button><button data-act="sample">Try a sample</button></div>
-    <p class="mute small" style="margin-top:14px">Works with MySQL, PostgreSQL, SQLite and SQL Server <code>CREATE TABLE</code> scripts, and Eskima JSON.<br>Nothing is uploaded — your schema stays in this browser.</p>
-    <div class="views">
-      <div><b>📊 Overview</b><span class="mute">Health check and where to start</span></div>
-      <div><b>🗺 Diagram</b><span class="mute">Detailed tables or a simple flowchart</span></div>
-      <div><b>🌳 Tree</b><span class="mute">Follow links table by table</span></div>
-      <div><b>📋 Spreadsheet</b><span class="mute">Every column in rows, Excel export</span></div>
-      <div><b>⚠ Issues</b><span class="mute">Problems ranked, with fixes</span></div>
-      <div><b>📝 Source</b><span class="mute">Edit the raw schema</span></div>
-    </div></div>`;
-}
-
-// ---------- overview ----------
-function renderOverview() {
-  const ts = model.tables;
-  const cols = ts.reduce((n, t) => n + t.columns.length, 0);
-  const rels = ts.reduce((n, t) => n + t.fks.length, 0);
-  const c = count(findings, 'critical'), w = count(findings, 'warning'), i = count(findings, 'info');
-  const stat = (v, k, cls = '', act = '') => `<div class="card stat ${act ? 'click' : ''}" ${act}><div class="v" ${cls ? `style="color:var(--${cls})"` : ''}>${v}</div><div class="k">${k}</div></div>`;
-  const top = [...ts].sort((a, b) => degree(b) - degree(a)).slice(0, 8).filter(t => degree(t));
-  const max = Math.max(1, ...top.map(degree));
-  const attention = [...ts].map(t => [t, issuesOf(t.name)]).filter(([, fs]) => fs.some(f => f.level !== 'info'))
-    .sort((a, b) => (count(b[1], 'critical') * 10 + count(b[1], 'warning')) - (count(a[1], 'critical') * 10 + count(a[1], 'warning'))).slice(0, 8);
-  const lonely = ts.length > 1 ? ts.filter(t => !degree(t)) : [];
-  const crits = findings.filter(f => f.level === 'critical').slice(0, 6);
-
-  view.innerHTML = `
-    <div class="stats">
-      ${stat(ts.length, 'Tables')}${stat(cols, 'Columns')}${stat(rels, 'Links between tables')}
-      ${stat(c, 'Critical issues', c ? 'crit' : 'ok', 'data-act="level" data-level="critical"')}
-      ${stat(w, 'Warnings', w ? 'warn' : 'ok', 'data-act="level" data-level="warning"')}
-      ${stat(i, 'Suggestions', 'info', 'data-act="level" data-level="info"')}
-    </div>
-    <div class="cols2">
-      <div class="card"><h3>${c ? '🔴 Fix these first' : '✅ No critical problems'}</h3>
-        <p class="mute">${c ? 'These can lose or corrupt data, or stop the system from growing.' : 'Nothing here will break data. Check the warnings next.'}</p>
-        ${crits.map(f => `<div class="mini"><b>${esc(RULE[f.rule] || f.rule)}</b> — ${tlink(f.table)}${f.column ? `.<code>${esc(f.column)}</code>` : ''}<div class="mute">${esc(f.msg)}</div></div>`).join('')}
-        ${c > crits.length ? `<p><a class="link" data-act="level" data-level="critical">See all ${c} critical issues →</a></p>` : ''}
-      </div>
-      <div class="card"><h3>🔗 Most connected tables</h3>
-        <p class="mute">The core of your system — good places to start exploring.</p>
-        ${top.map(t => `<div class="barrow">${tlink(t.name)}<div class="track"><div class="fill" style="width:${degree(t) / max * 100}%"></div></div><span class="mute">${degree(t)}</span></div>`).join('') || '<p class="mute">No links between tables yet.</p>'}
-      </div>
-      <div class="card"><h3>🧰 Tables needing attention</h3>
-        <p class="mute">Tables with the most critical issues and warnings.</p>
-        ${attention.map(([t, fs]) => `<div class="mini">${tlink(t.name)} ${count(fs, 'critical') ? `<span class="b lv-critical">${count(fs, 'critical')} critical</span>` : ''}${count(fs, 'warning') ? `<span class="b lv-warning">${count(fs, 'warning')} warning</span>` : ''}</div>`).join('') || '<p class="mute">All clear.</p>'}
-      </div>
-      ${lonely.length ? `<div class="card"><h3>🏝 Not linked to anything</h3><p class="mute">These tables have no links in or out. That can be fine (logs, settings) or a missing relationship.</p>
-        ${lonely.slice(0, 15).map(t => tlink(t.name)).join(', ')}${lonely.length > 15 ? ` and ${lonely.length - 15} more` : ''}</div>` : ''}
-    </div>`;
-}
-
-// ---------- diagram ----------
-const mid = s => s.replace(/\W/g, '_').replace(/^(\d)/, '_$1');
-const quote = s => String(s).replace(/"/g, "'");
-
 function erCode(ts) {
   const names = new Set(ts.map(t => t.name));
   let s = 'erDiagram\n';
   for (const t of ts) {
-    const fkCols = new Set(t.fks.flatMap(f => f.cols));
-    const uk = new Set(t.indexes.filter(i => i.unique && i.cols.length === 1).map(i => i.cols[0]));
-    s += `  ${mid(t.name)} {\n`;
-    for (const c of t.columns) {
-      const keys = [c.pk && 'PK', fkCols.has(c.name) && 'FK', uk.has(c.name) && 'UK'].filter(Boolean).join(', ');
-      s += `    ${mid(c.type.split(/[\s(\[]/)[0] || 'col')} ${mid(c.name)}${keys ? ' ' + keys : ''} "${quote(c.nullable ? 'optional' : 'required')}"\n`;
-    }
-    s += '  }\n';
+    const fkCols = new Set(t.fks.flatMap(f => f.cols)), uk = new Set(t.indexes.filter(i => i.unique && i.cols.length === 1).map(i => i.cols[0]));
+    s += `  ${mid(t.name)} {\n` + t.columns.map(c => `    ${mid(c.type.split(/[\s(\[]/)[0] || 'col')} ${mid(c.name)}${[c.pk && 'PK', fkCols.has(c.name) && 'FK', uk.has(c.name) && 'UK'].filter(Boolean).join(', ').replace(/^./, ' $&')} "${c.nullable ? 'optional' : 'required'}"\n`).join('') + '  }\n';
   }
   for (const t of ts) for (const f of t.fks) if (names.has(f.ref)) {
-    const c = t.columns.find(x => x.name === f.cols[0]);
-    const key = f.cols.join();
-    const oneToOne = t.indexes.some(i => i.unique && i.cols.join() === key) || t.pk.join() === key;
-    s += `  ${mid(f.ref)} ${c?.nullable ? '|o' : '||'}--${oneToOne ? 'o|' : 'o{'} ${mid(t.name)} : "${quote(f.cols.join(', '))}"\n`;
+    const c = t.columns.find(x => x.name === f.cols[0]), k = f.cols.join();
+    const one = t.indexes.some(i => i.unique && i.cols.join() === k) || t.pk.join() === k;
+    s += `  ${mid(f.ref)} ${c?.nullable ? '|o' : '||'}--${one ? 'o|' : 'o{'} ${mid(t.name)} : "${quote(f.cols.join(', '))}"\n`;
   }
   return s;
 }
-
 function flowCode(ts) {
   const id = new Map(ts.map((t, i) => [t.name, 't' + i]));
-  let s = 'flowchart LR\n  classDef crit stroke:#d92d20,stroke-width:3px\n  classDef focus stroke:#3b5bdb,stroke-width:4px\n';
-  for (const t of ts) s += `  ${id.get(t.name)}["${quote(t.name)}<br/><small>${t.columns.length} columns</small>"]\n`;
-  for (const t of ts) for (const f of t.fks) if (id.has(f.ref))
-    s += `  ${id.get(t.name)} -- "${quote(f.cols.join(', '))}" --> ${id.get(f.ref)}\n`;
+  let s = 'flowchart LR\n  classDef crit stroke:#d70015,stroke-width:2.5px\n  classDef focus stroke-width:3.5px\n';
+  for (const t of ts) s += `  ${id.get(t.name)}["${quote(t.name)}<br/><small>${plural(t.columns.length, 'column')}</small>"]\n`;
+  for (const t of ts) for (const f of t.fks) if (id.has(f.ref)) s += `  ${id.get(t.name)} -- "${quote(f.cols.join(', '))}" --> ${id.get(f.ref)}\n`;
   const crit = ts.filter(t => issuesOf(t.name).some(f => f.level === 'critical')).map(t => id.get(t.name));
   if (crit.length) s += `  class ${crit.join(',')} crit\n`;
   if (focus && id.has(focus)) s += `  class ${id.get(focus)} focus\n`;
   return { s, id };
 }
-
-async function renderDiagram() {
+function initMermaid() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  // ponytail: Mermaid needs literal colours, so these mirror tokens.css (surface, separator, secondary, label, canvas)
+  const v = dark ? ['#2c2c2e', '#48484a', '#98989d', '#f5f5f7', '#1c1c1e', '#3a3a3c'] : ['#ffffff', '#d2d2d7', '#86868b', '#1d1d1f', '#fbfbfd', '#f5f5f7'];
+  window.mermaid?.initialize({
+    startOnLoad: false, securityLevel: 'strict', maxTextSize: 1e8, maxEdges: 1e5, theme: 'base',
+    er: { useMaxWidth: false }, flowchart: { useMaxWidth: false, curve: 'basis' },
+    themeVariables: { fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif', fontSize: '13px', background: v[4],
+      primaryColor: v[0], primaryBorderColor: v[1], primaryTextColor: v[3], lineColor: v[2], textColor: v[3],
+      mainBkg: v[0], nodeBorder: v[1], edgeLabelBackground: v[4], attributeBackgroundColorOdd: v[0], attributeBackgroundColorEven: v[5], rowOdd: v[0], rowEven: v[5], tertiaryColor: v[5] },
+  });
+}
+async function drawDiagram() {
+  $('#focusSel').onchange = e => { focus = e.target.value; zoom = null; render(); };
+  const dsel = $('#depthSel'); if (dsel) dsel.onchange = e => { depth = +e.target.value; zoom = null; render(); };
+  const box = $('#canvas');
+  if (!window.mermaid) { box.innerHTML = '<div class="empty"><h3>The diagram could not load</h3><p>You may be offline. The Tree, Spreadsheet and Issues pages still work.</p></div>'; return; }
   const ts = visible();
-  const big = !focus && ts.length > 40;
-  bar.innerHTML = `
-    <div class="seg" role="group" aria-label="Diagram style">
-      <button data-act="mode" data-mode="er" class="${mode === 'er' ? 'on' : ''}" title="Tables with all their columns">Detailed</button>
-      <button data-act="mode" data-mode="flow" class="${mode === 'flow' ? 'on' : ''}" title="Tables and arrows only — best for big systems">Simple</button>
-    </div>
-    ${focus ? `${focusChip()} <label class="small mute">Show <select id="depth">${[[1, 'direct links'], [2, '2 steps away'], [3, '3 steps away'], [99, 'everything connected']].map(([d, l]) => `<option value="${d}" ${d === depth ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <span class="small mute">${ts.length} of ${model.tables.length} tables</span>`
-      : `<span class="small mute">Showing all ${plural(ts.length, 'table')} — pick one on the left to focus</span>`}
-    <span class="spacer"></span>
-    <button data-act="zout" title="Zoom out" aria-label="Zoom out">−</button><span class="zoomv" id="zoomv"></span><button data-act="zin" title="Zoom in" aria-label="Zoom in">+</button>
-    <button data-act="fit" title="Fit the whole diagram on screen">Fit</button>`;
-  if (!window.mermaid) { view.innerHTML = `<div class="card"><b>The diagram library didn't load.</b><p class="mute">You may be offline. Tree, Spreadsheet and Issues still work.</p></div>`; return; }
-  if (big && mode === 'er' && zoom === null && !renderDiagram.ok) {
-    view.innerHTML = `<div class="card" style="max-width:560px"><h3>This schema has ${ts.length} tables</h3>
-      <p class="mute">A detailed diagram of everything at once is hard to read. Pick a table on the left to see it with its neighbours, switch to the <b>Simple</b> style, or draw everything anyway.</p>
-      <div class="row" style="justify-content:flex-start"><button class="primary" data-act="focus" data-t="${esc([...ts].sort((a, b) => degree(b) - degree(a))[0].name)}">Start from the most connected table</button>
-      <button data-act="mode" data-mode="flow">Use Simple style</button><button data-act="drawall">Draw everything</button></div></div>`;
+  if (mode === 'er' && !focus && ts.length > 40 && !drawDiagram.all) {
+    const top = [...ts].sort((a, b) => degree(b) - degree(a))[0];
+    box.innerHTML = `<div class="empty"><h3>${ts.length} tables is a lot for one detailed diagram</h3><p>Start from one table and its neighbours, switch to the Simple style, or draw everything anyway.</p>
+      <div class="empty-actions"><button class="btn" data-act="drawAll">Draw everything</button><button class="btn" data-act="mode" data-mode="flow">Use Simple</button><button class="btn primary" data-act="focusOn" data-t="${esc(top.name)}">Start from ${esc(top.name)}</button></div></div>`;
     return;
   }
-  const my = ++seq;
-  view.innerHTML = '<p class="mute">Drawing diagram…</p>';
-  const flow = mode === 'flow' ? flowCode(ts) : null;
+  const my = ++seq, flow = mode === 'flow' ? flowCode(ts) : null;
+  initMermaid();
   try {
     const { svg } = await mermaid.render('m' + my, flow ? flow.s : erCode(ts));
-    if (my !== seq) return;
-    view.innerHTML = `<div class="canvas">${svg}</div>`;
-    view.classList.add('pan');
-    const names = new Map(ts.map(t => [mid(t.name), t.name]));
-    const back = flow ? new Map([...flow.id].map(([n, i]) => [i, n])) : null;
-    view.querySelectorAll(flow ? '.node' : 'g[id*="-entity-"]').forEach(n => {
+    if (my !== seq || !$('#canvas')) return;
+    box.innerHTML = `<div class="diagram">${svg}</div>`;
+    const names = new Map(ts.map(t => [mid(t.name), t.name])), back = flow && new Map([...flow.id].map(([n, i]) => [i, n]));
+    $$(flow ? '.node' : 'g[id*="-entity-"]', box).forEach(n => {
       const name = flow ? back.get((n.id.match(/-(t\d+)-/) || [])[1]) : names.get((n.id.match(/^m\d+-entity-(.+)-\d+$/) || [])[1]);
-      if (name) { n.style.cursor = 'pointer'; n.addEventListener('click', () => setFocus(name)); n.insertAdjacentHTML('afterbegin', `<title>Focus on ${esc(name)}</title>`); }
+      if (name) { n.style.cursor = 'pointer'; n.dataset.act = 'table'; n.dataset.t = name; }
     });
     applyZoom();
   } catch (e) {
-    if (my === seq) view.innerHTML = `<div class="card"><b>Couldn't draw this diagram.</b><p class="mute">${esc(e.message || e)}</p><p class="mute">Try focusing on a single table, the Simple style, or the Tree view.</p></div>`;
+    if (my === seq) box.innerHTML = `<div class="empty"><h3>This diagram could not be drawn</h3><p>${esc(e.message || e)}. Try centring on one table or the Simple style.</p></div>`;
   }
 }
-
 function fitZoom() {
-  const svg = view.querySelector('.canvas svg');
+  const box = $('#canvas'), svg = box?.querySelector('svg');
   if (!svg) return 1;
-  const vb = svg.viewBox.baseVal, w = vb?.width || svg.getBoundingClientRect().width, h = vb?.height || svg.getBoundingClientRect().height;
-  return Math.min(1.2, (view.clientWidth - 60) / w, (view.clientHeight - 60) / h);
+  const vb = svg.viewBox.baseVal;
+  return Math.min(1.25, (box.clientWidth - 48) / (vb?.width || 1), (box.clientHeight - 48) / (vb?.height || 1));
 }
 function applyZoom() {
-  const c = view.querySelector('.canvas');
-  if (!c) return;
-  // Default: fit, but never so small that names become unreadable; drag to see the rest.
-  const z = zoom ?? Math.max(0.55, Math.min(1, fitZoom()));
-  c.style.zoom = z;
-  const zv = $('#zoomv'); if (zv) zv.textContent = Math.round(z * 100) + '%';
+  const d = $('#canvas .diagram'); if (!d) return;
+  const z = zoom ?? Math.max(0.6, Math.min(1, fitZoom())); // readable first; drag for the rest
+  d.style.zoom = z; $('#zoomv').textContent = Math.round(z * 100) + '%';
 }
-const curZoom = () => +view.querySelector('.canvas')?.style.zoom || 1;
-function setZoom(z) { zoom = Math.min(3, Math.max(0.1, z)); applyZoom(); }
-
-// pan by dragging, Ctrl+wheel zoom
+const setZoom = z => { zoom = Math.min(3, Math.max(0.1, z)); applyZoom(); };
+const curZoom = () => +$('#canvas .diagram')?.style.zoom || 1;
 let drag = null;
-view.addEventListener('pointerdown', e => {
-  if (!view.classList.contains('pan') || e.button) return;
-  drag = { x: e.clientX, y: e.clientY, l: view.scrollLeft, t: view.scrollTop, moved: false };
-});
+addEventListener('pointerdown', e => { const box = e.target.closest('#canvas'); if (box && !e.button) drag = { box, x: e.clientX, y: e.clientY, l: box.scrollLeft, t: box.scrollTop, moved: false }; });
 addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
-  drag.moved = true; view.classList.add('grabbing');
-  view.scrollLeft = drag.l - dx; view.scrollTop = drag.t - dy;
+  drag.moved = true; drag.box.classList.add('grabbing');
+  drag.box.scrollLeft = drag.l - dx; drag.box.scrollTop = drag.t - dy;
 });
 addEventListener('pointerup', () => {
   if (drag?.moved) addEventListener('click', e => e.stopPropagation(), { capture: true, once: true }); // a drag is not a click
-  drag = null; view.classList.remove('grabbing');
+  drag?.box.classList.remove('grabbing'); drag = null;
 });
-view.addEventListener('wheel', e => {
-  if (!e.ctrlKey || !view.classList.contains('pan')) return;
-  e.preventDefault(); setZoom(curZoom() * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
-}, { passive: false });
+addEventListener('wheel', e => { if (e.ctrlKey && e.target.closest('#canvas')) { e.preventDefault(); setZoom(curZoom() * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
 
 // ---------- tree ----------
-function badges(c, t) {
-  const isFk = t.fks.some(f => f.cols.includes(c.name));
-  const isUq = t.indexes.some(i => i.unique && i.cols.length === 1 && i.cols[0] === c.name);
-  return (c.pk ? '<span class="b pk" title="Primary key — identifies each row">PK</span>' : '')
-    + (isFk ? '<span class="b fk" title="Foreign key — links to another table">FK</span>' : '')
-    + (isUq ? '<span class="b uq" title="Values must be unique">unique</span>' : '')
-    + (c.nullable ? '<span class="b nl" title="Can be empty (NULL)">optional</span>' : '');
+function colChips(c, t) {
+  return (c.pk ? '<span class="chip strong" title="Primary key: identifies each row">PK</span>' : '')
+    + (t.fks.some(f => f.cols.includes(c.name)) ? '<span class="chip tint" title="Foreign key: links to another table">Link</span>' : '')
+    + (t.indexes.some(i => i.unique && i.cols.length === 1 && i.cols[0] === c.name) ? '<span class="chip ok" title="Values must be unique">Unique</span>' : '')
+    + (c.nullable ? '<span class="chip" title="Can be empty (NULL)">Optional</span>' : '');
 }
-const issueBadges = fs => ['critical', 'warning', 'info'].map(l => [l, count(fs, l)]).filter(([, n]) => n)
-  .map(([l, n]) => `<span class="b lv-${l}">${n} ${LEVEL[l].label.toLowerCase()}</span>`).join('');
-
+const issueChips = fs => ['critical', 'warning', 'info'].filter(l => count(fs, l)).map(l => `<span class="chip ${LEVEL[l].chip}">${count(fs, l)} ${LEVEL[l].label.toLowerCase()}</span>`).join('');
 function treeNode(t, path, label = '') {
-  const d = document.createElement('details');
-  const inn = inbound.get(t.name) || [];
-  d.innerHTML = `<summary>${label ? `<span class="mute small">${label}</span> ` : ''}<b>${esc(t.name)}</b><span class="meta">${plural(t.columns.length, 'column')} · ${t.fks.length} parent · ${inn.length} child</span>${issueBadges(issuesOf(t.name))}</summary>`;
+  const d = document.createElement('details'), inn = inbound.get(t.name) || [];
+  d.innerHTML = `<summary>${label ? `<span class="muted">${label}</span>` : ''}<b>${esc(t.name)}</b><span class="muted">${plural(t.columns.length, 'column')} · ${t.fks.length} parent · ${inn.length} child</span>${issueChips(issuesOf(t.name))}</summary>`;
   d.addEventListener('toggle', () => { // lazy: big schemas only build what you open
     if (!d.open || d.dataset.done) return;
     d.dataset.done = 1;
     const sub = document.createElement('div');
     sub.className = 'sub';
-    sub.innerHTML = `<h4>Columns</h4>` + t.columns.map(c =>
-      `<div class="colrow"><code>${esc(c.name)}</code><span class="t">${esc(c.type)}${c.default ? ` · default ${esc(c.default)}` : ''}</span>${badges(c, t)}</div>`).join('');
+    sub.innerHTML = '<h4>Columns</h4>' + t.columns.map(c => `<div class="col"><code>${esc(c.name)}</code><span class="muted">${esc(c.type)}${c.default ? ' · default ' + esc(c.default) : ''}</span>${colChips(c, t)}</div>`).join('');
     const rel = (title, items) => {
       if (!items.length) return;
       sub.insertAdjacentHTML('beforeend', `<h4>${title}</h4>`);
-      for (const [lbl, target, missing] of items) {
-        if (!target || path.includes(target.name)) {
-          sub.insertAdjacentHTML('beforeend', `<div class="small" style="padding:4px 10px">${lbl} <b>${esc(missing)}</b> <span class="mute">${target ? '(already shown above)' : '— ⚠ this table does not exist'}</span></div>`);
-          continue;
-        }
-        sub.append(treeNode(target, [...path, t.name], lbl));
+      for (const [lbl, target, name] of items) {
+        if (!target || path.includes(target.name)) sub.insertAdjacentHTML('beforeend', `<div class="note">${lbl} <b>${esc(name)}</b> ${target ? '(already shown above)' : '(this table does not exist)'}</div>`);
+        else sub.append(treeNode(target, [...path, t.name], lbl));
       }
     };
-    rel('Points to (parents)', t.fks.map(f => [`via ${esc(f.cols.join(', '))} →`, f.missing ? null : tableOf(f.ref), f.ref]));
-    rel('Pointed to by (children)', inn.map(({ t: c, f }) => [`← via ${esc(f.cols.join(', '))}`, c, c.name]));
-    if (t.indexes.length) sub.insertAdjacentHTML('beforeend', `<h4>Indexes</h4>` + t.indexes.map(i => `<div class="small">${i.unique ? '<span class="b uq">unique</span> ' : ''}<code>${esc(i.cols.join(', '))}</code></div>`).join(''));
+    rel('Points to (parents)', t.fks.map(f => [`via ${esc(f.cols.join(', '))} to`, f.missing ? null : tableOf(f.ref), f.ref]));
+    rel('Pointed to by (children)', inn.map(({ t: c, f }) => [`via ${esc(f.cols.join(', '))} from`, c, c.name]));
+    if (t.indexes.length) sub.insertAdjacentHTML('beforeend', '<h4>Indexes</h4>' + t.indexes.map(i => `<div class="col">${i.unique ? '<span class="chip ok">Unique</span>' : ''}<code>${esc(i.cols.join(', '))}</code></div>`).join(''));
     const fs = issuesOf(t.name);
-    if (fs.length) sub.insertAdjacentHTML('beforeend', `<h4>Issues</h4>` + fs.map(f => `<div class="small"><span class="dot ${f.level}"></span><b>${esc(RULE[f.rule] || f.rule)}</b>${f.column ? ` — <code>${esc(f.column)}</code>` : ''}</div>`).join(''));
+    if (fs.length) sub.insertAdjacentHTML('beforeend', '<h4>Issues</h4>' + fs.map(f => `<div class="col">${chipFor(f.level)}${esc(RULES[f.rule].title)}${f.column ? ` <code>${esc(f.column)}</code>` : ''}</div>`).join(''));
     d.append(sub);
   });
   return d;
 }
 
-function renderTree() {
-  const q = $('#q').value.toLowerCase();
-  const roots = focus ? [tableOf(focus)] : model.tables.filter(t => t.name.toLowerCase().includes(q));
-  bar.innerHTML = focus ? focusChip()
-    : `<span class="small mute">${plural(roots.length, 'table')}</span><span class="spacer"></span><button data-act="expand">Open all</button><button data-act="collapse">Close all</button>`;
-  view.innerHTML = '<div class="tree"></div>';
-  const tree = view.firstChild;
-  for (const t of roots) tree.append(treeNode(t, []));
-  if (focus) tree.querySelector('details').open = true;
-}
-
 // ---------- spreadsheet ----------
-const SHEET = [
-  ['Table', 'The table this column belongs to'], ['Column', 'Column name'], ['Type', 'Data type'],
-  ['Required', 'YES = must always have a value (NOT NULL)'], ['Key', 'PK = primary key (identifies the row)'],
-  ['Links to', 'The table.column this value points to (foreign key)'], ['Default', 'Value used when none is given'],
-  ['Indexed', 'YES = fast to search by this column'], ['Issues', 'Problems found on this column'],
-];
+const SHEET = [['Table', 'The table this column belongs to'], ['Column', 'Column name'], ['Type', 'Data type'], ['Required', 'Yes means it must always have a value (NOT NULL)'],
+  ['Key', 'PK means primary key: it identifies the row'], ['Links to', 'The table and column this value points to (foreign key)'], ['Default', 'Value used when none is given'],
+  ['Indexed', 'Yes means searching by this column is fast'], ['Issues', 'Problems found on this column']];
 function sheetRows() {
   return model.tables.flatMap(t => t.columns.map(c => {
-    const f = t.fks.find(f => f.cols.includes(c.name));
-    const indexed = [t.pk, ...t.indexes.map(i => i.cols)].some(ix => ix[0] === c.name);
+    const f = t.fks.find(x => x.cols.includes(c.name));
     const fs = issuesOf(t.name).filter(x => x.column.split(', ').includes(c.name));
-    return { t, fs, cells: [t.name, c.name, c.type, c.nullable ? 'NO' : 'YES', c.pk ? 'PK' : '', f ? `${f.ref}.${f.refCols[f.cols.indexOf(c.name)] || '?'}` : '', c.default, indexed ? 'YES' : '', fs.map(x => `${LEVEL[x.level].label}: ${RULE[x.rule] || x.rule}`).join('; ')] };
+    return { fs, cells: [t.name, c.name, c.type, c.nullable ? 'No' : 'Yes', c.pk ? 'PK' : '', f ? `${f.ref}.${f.refCols[f.cols.indexOf(c.name)] || '?'}` : '', c.default,
+      [t.pk, ...t.indexes.map(i => i.cols)].some(ix => ix[0] === c.name) ? 'Yes' : '', fs.map(x => RULES[x.rule].title).join('; ')] };
   }));
 }
-function renderSheet() {
-  bar.innerHTML = `<input id="gq" type="search" placeholder="Filter rows — type anything…" style="width:300px" aria-label="Filter rows">
-    <label class="small"><input type="checkbox" id="gonly"> Only rows with issues</label>
-    <span class="small mute" id="gcount"></span><span class="spacer"></span>${focusChip()}<button data-act="xcsv">⬇ Excel (CSV)</button>`;
-  const rows = sheetRows().filter(r => !focus || r.t.name === focus);
-  view.innerHTML = `<table class="sheet"><thead><tr>${SHEET.map(([h, tip]) => `<th title="${tip}">${h}</th>`).join('')}</tr></thead><tbody>` +
-    rows.map(r => `<tr data-issue="${r.fs.length ? 1 : ''}">${r.cells.map((v, i) =>
-      `<td class="${i === 8 ? 'wrap' : ''}">${i === 0 ? tlink(v) : i === 8 ? r.fs.map(x => `<div><span class="dot ${x.level}"></span>${esc(RULE[x.rule] || x.rule)}</div>`).join('') : i === 1 ? `<code>${esc(v)}</code>` : esc(v)}</td>`).join('')}</tr>`).join('') +
-    '</tbody></table>';
-  const apply = () => {
-    const q = $('#gq').value.toLowerCase(), only = $('#gonly').checked;
-    let n = 0;
-    view.querySelectorAll('tbody tr').forEach(tr => { tr.hidden = !(tr.textContent.toLowerCase().includes(q) && (!only || tr.dataset.issue)); n += !tr.hidden; });
-    $('#gcount').textContent = `${n} of ${rows.length} rows`;
-  };
-  $('#gq').oninput = apply; $('#gonly').onchange = apply;
-  apply();
+
+// ---------- drawer: the selected table ----------
+function renderDrawer() {
+  const t = drawerTable && tableOf(drawerTable);
+  $('#app').classList.toggle('has-drawer', !!t);
+  if (!t) { $('#drawerBody').innerHTML = ''; return; }
+  const inn = inbound.get(t.name), fs = issuesOf(t.name);
+  $('#drawerBody').innerHTML = `<div class="drawer-head"><div><h2>${esc(t.name)}</h2><p>${plural(t.columns.length, 'column')} · ${plural(t.fks.length + inn.length, 'link')}</p></div><button class="icon-btn" data-act="closeDrawer" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="card"><div class="kv-list" style="border-top:0"><div class="kv"><span>Primary key</span><span>${t.pk.length ? esc(t.pk.join(', ')) : '<span class="chip bad">None</span>'}</span></div>
+      <div class="kv"><span>Points to</span><span>${t.fks.length ? t.fks.map(f => f.missing ? esc(f.ref) : tchip(f.ref)).join(' ') : 'Nothing'}</span></div>
+      <div class="kv"><span>Pointed to by</span><span>${inn.length ? [...new Set(inn.map(x => x.t.name))].map(tchip).join(' ') : 'Nothing'}</span></div>
+      <div class="kv"><span>Issues</span><span>${fs.length ? issueChips(fs) : 'None'}</span></div></div>
+      <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn" data-act="showTree" data-t="${esc(t.name)}">Show in tree</button><button class="btn primary" data-act="focusOn" data-t="${esc(t.name)}">Show in diagram</button></div></div>
+    <div class="card"><div class="card-head"><h3>Columns</h3><span>${t.columns.length}</span></div><div class="kv-list">${t.columns.map(c => `<div class="kv"><span><code>${esc(c.name)}</code></span><span class="chips" style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end"><span class="muted">${esc(c.type)}</span>${colChips(c, t)}</span></div>`).join('')}</div></div>
+    ${fs.length ? `<div class="card"><div class="card-head"><h3>Issues</h3><span>${fs.length}</span></div><table class="table log"><tbody>${fs.map(f => `<tr><td style="width:1%">${chipFor(f.level)}</td><td>${esc(RULES[f.rule].title)}${f.column ? ` in <b>${esc(f.column)}</b>` : ''}<span class="what-more">${esc(f.msg)}</span></td></tr>`).join('')}</tbody></table>
+      <div class="card-actions" style="padding-top:12px;justify-content:flex-end"><button class="btn" data-act="issuesFor" data-t="${esc(t.name)}">Open in issues</button></div></div>` : ''}`;
 }
 
-// ---------- issues ----------
-function renderIssues() {
-  const q = issueQ.toLowerCase();
-  const pool = findings.filter(f => !focus || f.table === focus);
-  const shown = pool.filter(f => (level === 'all' || f.level === level) &&
-    (!q || `${f.table} ${f.column} ${f.msg} ${RULE[f.rule]}`.toLowerCase().includes(q)));
-  bar.innerHTML = `<div class="seg" role="group" aria-label="Filter by severity">${['all', 'critical', 'warning', 'info'].map(l =>
-      `<button data-act="level" data-level="${l}" class="${l === level ? 'on' : ''}">${l === 'all' ? `All (${pool.length})` : `${LEVEL[l].label} (${count(pool, l)})`}</button>`).join('')}</div>
-    <input id="iq" type="search" placeholder="Search issues…" value="${esc(issueQ)}" aria-label="Search issues">
-    <span class="spacer"></span>${focusChip()}`;
-  $('#iq').oninput = e => { issueQ = e.target.value; const p = e.target.selectionStart; renderIssues(); const i = $('#iq'); i.focus(); i.setSelectionRange(p, p); };
-  if (!shown.length) { view.innerHTML = `<div class="card"><b>${pool.length ? 'Nothing matches this filter.' : '🎉 No issues found.'}</b></div>`; return; }
-  view.innerHTML = ['critical', 'warning', 'info'].map(l => {
-    const fs = shown.filter(f => f.level === l);
-    if (!fs.length) return '';
-    return `<div class="group"><h3><span class="b lv-${l}" style="margin:0">${fs.length}</span> ${LEVEL[l].label}</h3><p>${LEVEL[l].desc}</p>` +
-      fs.map(f => `<div class="issue" style="border-left-color:var(--${LEVEL[l].color})">
-        <div class="title">${esc(RULE[f.rule] || f.rule)}</div>
-        <div class="where">${f.table === '(schema)' ? '<span class="mute">Whole schema</span>' : tlink(f.table)}${f.column ? ` · <code>${esc(f.column)}</code>` : ''}</div>
-        <div>${esc(f.msg)}</div>
-        ${f.fix ? `<div class="fix"><pre>${esc(f.fix)}</pre><button data-act="copy" data-text="${esc(f.fix)}" title="Copy fix">Copy</button></div>` : ''}
-      </div>`).join('') + '</div>';
-  }).join('');
-}
-
-// ---------- source ----------
-function renderSource() {
-  bar.innerHTML = `<button class="primary" data-act="apply">Apply</button><button data-act="open">Open file…</button><button data-act="sample">Load sample</button>
-    ${err ? `<span class="err small">⚠ Could not read this schema: ${esc(err)}</span>` : ''}`;
-  view.innerHTML = `<div class="source"><textarea id="src" spellcheck="false" aria-label="Schema source">${esc(src)}</textarea>
-    <details style="margin-top:12px"><summary class="mute">Show what Eskima understood (JSON)</summary><pre class="json">${esc(JSON.stringify(model, null, 2))}</pre></details></div>`;
-}
-
-// ---------- actions ----------
-function setFocus(n) {
-  focus = n; zoom = null;
-  if (tab === 'overview' || tab === 'source') tab = 'diagram';
-  render();
-}
+// ---------- small helpers ----------
 function download(name, text, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -668,63 +653,108 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const stem = () => (docName.replace(/\.[^.]+$/, '') || 'schema').replace(/[^\w.-]+/g, '_');
+let bannerTimer;
+function banner(text, undo) {
+  undoFn = undo; $('#bannerText').textContent = text;
+  $('#banner [data-act=undo]').hidden = !undo;
+  $('#banner').classList.add('show');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $('#banner').classList.remove('show'), 4500);
+}
+const closeSide = () => $('#side').classList.remove('open', 'scrimmed') || $('.scrim')?.remove();
+function openSpot() {
+  if (!has()) return go('home');
+  $('#spot').hidden = false; const q = $('#spotQ'); q.value = ''; spotResults(); q.focus();
+}
+function spotResults() {
+  const q = $('#spotQ').value.toLowerCase();
+  $('#spotResults').innerHTML = model.tables.filter(t => t.name.toLowerCase().includes(q)).slice(0, 12).map((t, i) =>
+    `<li><button class="result" data-act="spotPick" data-t="${esc(t.name)}" ${i ? '' : 'aria-selected="true"'}><i data-lucide="table-2" class="ico"></i>${esc(t.name)}<span class="meta">${plural(t.columns.length, 'column')}</span></button></li>`).join('')
+    || '<li class="empty"><h3>No table matches</h3><p>Try part of the name.</p></li>';
+  icons();
+}
 
+// ---------- actions ----------
 const ACTIONS = {
-  tab: el => { tab = el.dataset.tab; zoom = null; render(); },
-  pick: el => focus === el.dataset.t ? ACTIONS.unfocus() : setFocus(el.dataset.t),
-  focus: el => setFocus(el.dataset.t),
-  unfocus: () => { focus = null; zoom = null; render(); },
+  go: el => go(el.dataset.p),
+  side: () => {
+    if (matchMedia('(max-width: 820px)').matches) {
+      $('#side').classList.add('open');
+      const s = document.createElement('div'); s.className = 'scrim'; s.onclick = closeSide; document.body.append(s);
+    } else $('#app').classList.toggle('no-sidebar');
+  },
+  spot: openSpot,
+  spotPick: el => { $('#spot').hidden = true; drawerTable = el.dataset.t; renderDrawer(); icons(); },
+  table: el => { drawerTable = el.dataset.t; renderDrawer(); icons(); },
+  closeDrawer: () => { drawerTable = null; renderDrawer(); },
+  focusOn: el => { focus = el.dataset.t; zoom = null; mode = mode || 'er'; page === 'diagram' ? render() : go('diagram'); },
+  showTree: el => { focus = el.dataset.t; page === 'tree' ? render() : go('tree'); },
+  issuesFor: el => { query.issues = el.dataset.t; level = 'all'; page === 'issues' ? render() : go('issues'); },
   mode: el => { mode = el.dataset.mode; zoom = null; render(); },
-  drawall: () => { renderDiagram.ok = true; renderDiagram(); },
-  level: el => { level = el.dataset.level; tab = 'issues'; render(); },
+  drawAll: () => { drawDiagram.all = true; drawDiagram(); },
+  zin: () => setZoom(curZoom() * 1.25), zout: () => setZoom(curZoom() / 1.25), fit: () => setZoom(fitZoom()),
+  expand: () => $$('#tree > details').forEach(d => d.open = true),
+  collapse: () => $$('#tree details').forEach(d => d.open = false),
+  level: el => { level = el.dataset.level; render(); },
+  selectAll: () => {
+    const autos = findings.filter(f => f.auto);
+    selected = selected.size === autos.length ? new Set() : new Set(autos.map(f => f.id)); result = null; render();
+  },
+  selectAllGo: () => { selected = new Set(findings.filter(f => f.auto).map(f => f.id)); result = null; render(); },
+  unselect: el => { selected.delete(el.dataset.id); result = null; render(); },
+  confirm: () => { result = Eskima.improve(src, model, findings, [...selected], dialect); render(); $('#migration')?.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  copy: el => navigator.clipboard?.writeText($('#' + el.dataset.src).textContent).then(() => { el.textContent = 'Copied'; setTimeout(() => el.textContent = 'Copy', 1500); }),
+  dl: el => download(`${stem()}-${el.dataset.src === 'migration' ? 'migration' : 'improved'}.sql`, $('#' + el.dataset.src).textContent, 'text/plain'),
+  useImproved: () => {
+    const prev = [src, docName];
+    load(result.schema, `${stem()} (improved).sql`);
+    banner('Opened the improved schema', () => load(prev[0], prev[1]));
+  },
   open: () => $('#file').click(),
-  sample: () => load($('#sampleSql').textContent.trim(), 'Sample schema'),
-  paste: () => { const v = $('#pasteBox').value.trim(); if (v) load(v, 'Pasted schema'); else $('#pasteBox').focus(); },
-  apply: () => load($('#src').value),
-  expand: () => view.querySelectorAll('.tree > details').forEach(d => d.open = true),
-  collapse: () => view.querySelectorAll('.tree details').forEach(d => d.open = false),
-  zin: () => setZoom(curZoom() * 1.25),
-  zout: () => setZoom(curZoom() / 1.25),
-  fit: () => setZoom(fitZoom()),
-  theme: () => {
-    document.documentElement.dataset.theme = theme() === 'dark' ? 'light' : 'dark';
-    localStorage.setItem('eskima-theme', theme()); initMermaid();
-    if (tab === 'diagram') renderDiagram();
+  sample: () => load($('#sampleSql').textContent.trim(), 'Sample shop schema'),
+  paste: () => { const v = $('#pasteBox').value.trim(); if (v) load(v, 'Pasted schema'); else { $('#pasteBox').focus(); $('#pasteBox').setAttribute('aria-invalid', 'true'); } },
+  apply: () => { const prev = [src, docName]; load($('#rawSrc').value, docName, true); if (!err) banner('Applied your changes', () => load(prev[0], prev[1], true)); },
+  theme: el => { localStorage.setItem('app.theme', el.dataset.theme); document.documentElement.dataset.theme = el.dataset.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : el.dataset.theme; render(); },
+  forget: () => {
+    const prev = [src, docName];
+    localStorage.removeItem('eskima.src'); localStorage.removeItem('eskima.name');
+    model = { tables: [] }; findings = []; src = ''; selected = new Set(); result = null; drawerTable = null; render();
+    banner('Removed the saved schema', () => load(prev[0], prev[1], true));
   },
-  copy: el => navigator.clipboard?.writeText(el.dataset.text).then(() => { el.textContent = 'Copied ✓'; setTimeout(() => el.textContent = 'Copy', 1500); }),
-  svg: () => {
-    const s = view.querySelector('.canvas svg');
-    if (s) download(`${stem()}-diagram.svg`, s.outerHTML, 'image/svg+xml');
-    else { tab = 'diagram'; render(); alert('Open the diagram first, then export it.'); }
-  },
-  xjson: () => download(`${stem()}.eskima.json`, JSON.stringify({ ...model, findings }, null, 2), 'application/json'),
-  xcsv: () => download(`${stem()}.csv`, '﻿' + [SHEET.map(h => h[0]), ...sheetRows().map(r => r.cells)]
-    .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n'), 'text/csv'),
+  undo: () => { $('#banner').classList.remove('show'); undoFn?.(); undoFn = null; },
+  exportMenu: () => { const m = $('#exportMenu'); m.hidden = !m.hidden; $('#exportBtn').setAttribute('aria-expanded', !m.hidden); },
+  xsvg: () => { const s = $('#canvas svg'); if (s) download(`${stem()}-diagram.svg`, s.outerHTML, 'image/svg+xml'); else { go('diagram'); banner('Open the diagram, then export it again'); } },
+  xjson: () => has() && download(`${stem()}.eskima.json`, JSON.stringify({ ...model, findings }, null, 2), 'application/json'),
+  xcsv: () => has() && download(`${stem()}.csv`, '﻿' + [SHEET.map(h => h[0]), ...sheetRows().map(r => r.cells)].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n'), 'text/csv'),
 };
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (!el) return;
-  if (el.closest('#exportMenu')) $('#exportMenu').open = false;
-  ACTIONS[el.dataset.act]?.(el);
+  if (!e.target.closest('.menu-anchor')) { $('#exportMenu').hidden = true; $('#exportBtn').setAttribute('aria-expanded', 'false'); }
+  if (e.target.id === 'spot') $('#spot').hidden = true;
+  if (el) { if (el.closest('#exportMenu')) $('#exportMenu').hidden = true; ACTIONS[el.dataset.act]?.(el); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.drop')) ACTIONS.open(); if (e.key === 'Escape') $('#exportMenu').open = false; });
-document.addEventListener('change', e => { if (e.target.id === 'depth') { depth = +e.target.value; zoom = null; renderDiagram(); } });
-$('#q').oninput = () => tab === 'tree' && !focus ? renderTree() : renderList();
+document.addEventListener('change', e => {
+  if (e.target.dataset.sel) { e.target.checked ? selected.add(e.target.dataset.sel) : selected.delete(e.target.dataset.sel); result = null; renderNav(); icons(); e.target.closest('.issue').classList.toggle('is-selected', e.target.checked);
+    const btn = $('.page-head .btn.primary'); btn.disabled = !selected.size; btn.textContent = `Review ${plural(selected.size, 'fix', 'fixes')}`; }
+});
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSpot(); }
+  if (e.key === 'Escape') { if (!$('#spot').hidden) $('#spot').hidden = true; else if (drawerTable) ACTIONS.closeDrawer(); $('#exportMenu').hidden = true; closeSide(); }
+  if (e.key === 'Enter' && e.target.matches('.drop')) ACTIONS.open();
+  if (e.key === 'Enter' && e.target.id === 'spotQ') $('#spotResults .result')?.click();
+});
+$('#spotQ').oninput = spotResults;
 $('#file').onchange = async e => { const f = e.target.files[0]; if (f) load(await f.text(), f.name); e.target.value = ''; };
 let dragDepth = 0;
 addEventListener('dragenter', e => { if (e.dataTransfer?.types.includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
-addEventListener('drop', async e => {
-  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
-  const f = e.dataTransfer.files[0];
-  if (f) load(await f.text(), f.name);
-});
+addEventListener('drop', async e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) load(await f.text(), f.name); });
 addEventListener('resize', () => zoom == null && applyZoom());
 
-const saved = localStorage.getItem('eskima');
-if (saved) load(saved, localStorage.getItem('eskima-name')); else render();
+page = PAGES[location.hash.slice(2)] ? location.hash.slice(2) : 'home';
+const saved = localStorage.getItem('eskima.src');
+if (saved) load(saved, localStorage.getItem('eskima.name'), true); else render();
 </script>
 </body>
 </html>

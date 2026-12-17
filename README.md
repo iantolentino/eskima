@@ -1,39 +1,71 @@
 # Eskima
 
-A Claude skill that **understands your app first**, then designs, audits and visualizes its database schema using strict standards meant for large, long-lived systems.
+Design, audit and visualize database schemas built to last in large systems. Use it two ways:
 
-- **Skill** (`SKILL.md`): reads your codebase → domain brief → schema DDL + migrations → audit report (critical / warning / suggestion, each with a fix).
-- **Standards** (`references/standards.md`): naming, keys, types, constraints, relationships, normalization, indexing, scale, migrations, security.
-- **Auditor** (`viewer/eskima.js`): parses SQL DDL (MySQL, PostgreSQL, SQLite, SQL Server) or Eskima JSON and flags mechanical problems. Works in Node and the browser.
-- **Viewer** (`viewer/index.html`): upload or paste a schema and get an **overview** health check, a **diagram** (detailed ER or simple flowchart), a **tree**, a **spreadsheet** (CSV for Excel), an **issues** list where you tick fixes, an **improved schema** page that turns the confirmed fixes into a migration script and a patched schema, the **raw schema**, and a **how it works** page listing every rule. Light and dark themes, phone layout.
+- **As a website**: upload a schema, see it as a diagram, tree or spreadsheet, tick the fixes you want and get the SQL.
+- **As an AI agent skill**: in Claude Code, `/eskima-audit` and `/eskima-review` check your project's schema and write the fixes, and the `eskima` skill designs new schemas after reading your app.
 
-## Install the skill
+Both use the same engine (`skills/eskima/viewer/eskima.js`) and the same rules (`skills/eskima/references/standards.md`), so they always agree.
 
-```powershell
-git clone https://github.com/iantolentino/eskima.git "$env:USERPROFILE\.claude\skills\eskima"
+## 1. Use the website
+
+Open `skills/eskima/viewer/index.html` in a browser (double-click is fine) and upload or paste a schema, or press **Try the sample**.
+
+| Page | What it is for |
+|---|---|
+| Upload | Home page: drop, choose or paste a `.sql` or `.json` schema |
+| Overview | Health check: counts, what to fix first, most connected tables |
+| Diagram | Detailed (tables with columns) or Simple (boxes and arrows); centre on one table for big systems |
+| Tree | Walk from a table to its parents and children |
+| Spreadsheet | Every column as a row; download CSV for Excel |
+| Issues | Findings by level; tick the automatic fixes |
+| Improved schema | Confirm the ticked fixes: migration script + your file with the fixes applied |
+| Raw schema | The source text, editable |
+| How it works | How checks and levels work, and every rule |
+
+The diagram and icons load from a CDN, so they need internet. Your schema never leaves the browser.
+
+## 2. Use it as an AI agent skill (Claude Code)
+
+Install as a plugin (gives the skill and the commands):
+
+```
+/plugin marketplace add iantolentino/eskima
+/plugin install eskima@eskima
 ```
 
-Then ask Claude things like *"design the database for this app"*, *"audit our schema"*, *"review this migration for problems at scale"*.
-
-## Viewer
-
-Open `viewer/index.html` (double-click is fine) and drop a `.sql` / `.json` file on it, or press **Try the sample**.
-Diagrams load Mermaid from a CDN, so they need internet; everything else works offline.
-Click any table (in the list or the diagram) to focus on it and its neighbours; drag to pan, Ctrl + scroll to zoom.
-
-## CLI
+Or install by hand:
 
 ```powershell
-node viewer/eskima.js schema.sql          # human-readable audit, exit 1 if any critical
-node viewer/eskima.js schema.sql --json   # parsed model + findings
+git clone https://github.com/iantolentino/eskima.git "$env:TEMP\eskima"
+Copy-Item -Recurse "$env:TEMP\eskima\skills\eskima" "$env:USERPROFILE\.claude\skills\eskima"
+Copy-Item "$env:TEMP\eskima\commands\*.md" "$env:USERPROFILE\.claude\commands\"
 ```
 
-## Test
+| Command | What it does |
+|---|---|
+| `/eskima-audit [file] [--fix]` | Checks a schema on its own (SQL, Prisma, Laravel, Django… migrations), reports Critical / Warning / Suggestion, then applies the fixes you choose |
+| `/eskima-review [file] [focus]` | Reads the app first (models, routes, queries), then reviews the schema against how the app really works and will scale |
+| `/eskima` or plain requests | "Design the database for this app": understands the app, writes `schema.sql` and migrations, audits them |
+
+The agent never runs SQL against a database; it writes migration files for you to review.
+
+## Command line
 
 ```powershell
-node test.js
+node skills/eskima/viewer/eskima.js schema.sql                    # audit, exit 1 if any critical
+node skills/eskima/viewer/eskima.js schema.sql --json             # parsed model + findings
+node skills/eskima/viewer/eskima.js schema.sql --fix              # all automatic fixes
+node skills/eskima/viewer/eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out=fixes
 ```
 
-## Project memory (AI Nexus)
+`--fix` writes `<name>.migration.sql` (for an existing database) and `<name>.improved.sql` (your file with the fixes applied).
 
-`_brain/` holds the project's state, decisions and session handoffs so a new AI session can continue without re-reading everything. `CLAUDE.md` and `AGENTS.md` point coding agents to it. Start with `_brain/CURRENT_STATE.md` and `_brain/sessions/LATEST_HANDOFF.md`.
+## Layout
+
+```
+.claude-plugin/        plugin and marketplace manifests
+commands/              /eskima-audit, /eskima-review
+skills/eskima/         SKILL.md, references/standards.md, viewer/ (site + engine)
+test.js                node test.js
+```

@@ -1,6 +1,6 @@
 // node test.js — smallest check that parsing and the critical audit rules still work.
 const assert = require('assert');
-const { parse, audit, improve } = require('./viewer/eskima.js');
+const { parse, audit, improve } = require('./skills/eskima/viewer/eskima.js');
 
 const sql = `
 -- mysql + postgres flavoured on purpose

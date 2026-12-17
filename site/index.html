@@ -18,6 +18,7 @@
 <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.documentElement.classList.add('pre-anim'); setTimeout(() => document.documentElement.classList.remove('pre-anim'), 3000); }</script>
 </head>
 <body id="top" class="at-hero">
+<canvas class="site-bg" aria-hidden="true"></canvas>
 
 <nav class="nav" aria-label="Main">
   <div class="wrap">
@@ -38,10 +39,8 @@
 </nav>
 
 <header class="hero">
-  <canvas class="hero-bg" aria-hidden="true"></canvas>
   <div class="wrap">
     <div>
-      <p class="eyebrow"><span class="dot"></span>Eskima 1.2 · a database skill for any AI agent</p>
       <h1>Schemas that survive growth.<span>Reviewed before they break.</span></h1>
       <p class="sub">Eskima reads your app first, then designs or audits its database against standards for large systems. It ranks what will <b>lose data</b>, <b>slow you down</b> or <b>block growth</b>, and turns the fixes you choose into migration SQL.</p>
       <div class="ctas">

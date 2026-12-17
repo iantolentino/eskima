@@ -93,7 +93,7 @@ addEventListener('DOMContentLoaded', () => {
     .map(s => [...s.querySelectorAll('.console, .pane, .db')].filter(e => !e.parentElement.closest('.console, .pane, .db')))
     .filter(g => g.length);
   if (groups.length < 2) return;
-  const NS = 'http://www.w3.org/2000/svg', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.classList.add('er-links'); svg.setAttribute('aria-hidden', 'true');
   document.body.append(svg);
@@ -114,10 +114,9 @@ addEventListener('DOMContentLoaded', () => {
       }
     }
     const k2 = links.length + ':' + links.map(([a, b]) => groups.flat().indexOf(a) + '-' + groups.flat().indexOf(b)).join();
-    if (k2 !== key) { // rebuild only when the set of links changes, so the travelling dots keep moving smoothly
+    if (k2 !== key) { // rebuild only when the set of links changes
       key = k2;
-      svg.innerHTML = links.map((_, i) => `<path id="erl${i}" class="er-line"/><circle class="er-end" r="4"/><circle class="er-end" r="4"/>` +
-        (still ? '' : `<circle class="er-dot" r="3"><animateMotion dur="${2.2 + (i % 4) * .35}s" begin="${(i % 5) * .4}s" repeatCount="indefinite"><mpath href="#erl${i}"/></animateMotion></circle>`)).join('');
+      svg.innerHTML = links.map(() => '<path class="er-line"/><circle class="er-end" r="4"/><circle class="er-end" r="4"/>').join('');
     }
     svg.setAttribute('width', doc.scrollWidth); svg.setAttribute('height', doc.scrollHeight);
     const paths = svg.querySelectorAll('.er-line'), ends = svg.querySelectorAll('.er-end');

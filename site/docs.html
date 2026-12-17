@@ -17,6 +17,7 @@
 <script src="motion.js?v=BUILD" defer></script>
 </head>
 <body>
+<canvas class="site-bg" aria-hidden="true"></canvas>
 
 <nav class="nav" aria-label="Main">
   <div class="wrap">
@@ -206,6 +207,7 @@ node eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out
 </footer>
 
 <script src="site.js?v=BUILD"></script>
+<script src="bg.js?v=BUILD"></script>
 <script>
   const LABEL = { critical: 'Critical', warning: 'Warning', info: 'Suggestion' };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

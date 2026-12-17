@@ -1,8 +1,8 @@
-// Hero background: a living schema. Tables drift, foreign-key links carry small pulses of data,
+// Site background: a living schema behind every page. Tables drift, foreign-key links carry small pulses of data,
 // and every few seconds an audit scan finds a problem in one table (red) and fixes it (green).
 // Colours come from the theme tokens; it pauses off-screen and draws a single still frame for reduced motion.
 (() => {
-  const canvas = document.querySelector('.hero-bg');
+  const canvas = document.querySelector('.site-bg');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,8 +18,8 @@
     W = r.width; H = r.height;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // ponytail: count scales with area, capped; enough to read as a schema without crowding the text
-    const n = Math.max(7, Math.min(18, Math.round(W * H / 52000)));
+    // ponytail: count scales with the screen area, capped at 36 for slow machines
+    const n = Math.max(12, Math.min(36, Math.round(W * H / 28000)));
     // spread on a loose grid, one table per cell, so they never pile up
     const cols = Math.max(2, Math.round(Math.sqrt(n * W / H))), rowsN = Math.ceil(n / cols), cw = W / cols, ch = H / rowsN;
     tables = Array.from({ length: n }, (_, i) => ({
@@ -114,9 +114,9 @@
     pulses = pulses.filter(p => p.t < 1);
     nextScan -= dt;
     if (nextScan <= 0) {
-      const c = canvas.getBoundingClientRect(), blocks = [...document.querySelectorAll('.hero .console, .hero .wrap > div:first-child')].map(e => e.getBoundingClientRect());
+      const c = canvas.getBoundingClientRect(), blocks = [...document.querySelectorAll('.console, .card, .pane, .db-wrap, h1, h2, .sub, .doc p')].map(e => e.getBoundingClientRect());
       const hidden = t => blocks.some(r => t.x + c.left < r.right && t.x + t.w + c.left > r.left && t.y + c.top < r.bottom && t.y + h(t) + c.top > r.top);
-      const calm = tables.filter(t => !t.state && !hidden(t)); // scan only tables you can see, not behind the card or the headline
+      const calm = tables.filter(t => !t.state && !hidden(t)); // scan only tables you can see, not behind cards or text
       const t = calm[Math.random() * calm.length | 0];
       if (t) { scan = { x: t.x + t.w / 2, y: t.y + h(t) / 2, t: 0 }; t.state = 1; t.t = 0; }
       nextScan = rand(2200, 3600);
@@ -138,7 +138,7 @@
   addEventListener('resize', () => { build(); if (still) draw(0); });
   // re-read colours when the theme flips
   new MutationObserver(() => { readColors(); if (still) draw(0); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  // pause when the hero is off-screen or the tab is hidden
+  // pause while the tab is hidden
   if (!still) {
     const go = on => { if (on && !running) { running = true; last = 0; requestAnimationFrame(frame); } else if (!on) running = false; };
     new IntersectionObserver(([e]) => go(e.isIntersecting && !document.hidden)).observe(canvas);

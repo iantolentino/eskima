@@ -1,77 +1,56 @@
-// Page motion with GSAP (ScrollTrigger + SplitText). Every effect lives inside a
-// prefers-reduced-motion check, so people who ask for less motion get a still page.
-// If the CDN fails, nothing breaks: the page simply shows without animation.
-addEventListener('DOMContentLoaded', () => { // after site.js has turned <i data-lucide> into SVGs
+// Page motion with GSAP (ScrollTrigger + SplitText).
+// Wide screens: the landing page is one big diagram. Each part sits on a canvas and scrolling moves a camera
+// along the connectors: right, down, left, down, zoom out over parts 1-5, down into part 6, far right, down.
+// Phones and reduced motion: a normal vertical page; each part fades in once.
+// If the CDN fails nothing breaks: the page shows without animation.
+addEventListener('DOMContentLoaded', () => {
   const root = document.documentElement;
   if (!window.gsap) { root.classList.remove('pre-anim'); return; }
   gsap.registerPlugin(ScrollTrigger, ...(window.SplitText ? [SplitText] : []));
-  const $$ = s => gsap.utils.toArray(s);
-  const words = el => (window.SplitText ? SplitText.create(el, { type: 'words', mask: 'words' }).words : [el]);
+  const $$ = (s, el = document) => gsap.utils.toArray(s, el);
 
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+  // one entrance per part, used by the scroll triggers and by the camera
+  const entered = new WeakSet();
+  const enter = sec => {
+    if (!sec || entered.has(sec)) return;
+    entered.add(sec);
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    tl.from($$(':scope > .wrap > h2, :scope > .wrap > p, .doc h2', sec), { y: 24, autoAlpha: 0, duration: .7, stagger: .08 })
+      .from($$('.card, .pane, .db-wrap', sec), { y: 36, autoAlpha: 0, duration: .7, stagger: .08 }, '-=.45');
+    $$('[data-count]', sec).forEach(el => { // numbers count up (4 criticals count down to 0)
+      const to = +el.dataset.count, from = +(el.dataset.from || 0), dec = +(el.dataset.dec || 0), o = { v: from };
+      tl.to(o, { v: to, duration: 1.6, ease: 'power2.out', onUpdate: () => (el.textContent = o.v.toFixed(dec)) }, .3);
+    });
+    const after = sec.querySelector('#baAfter'); // the migration prints like a terminal, then the tallies pop
+    if (after) tl.fromTo(after, { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', duration: 2, ease: 'steps(28)' }, .4)
+      .from($$('.tally .lvl', sec), { scale: 0, duration: .45, stagger: .08, ease: 'back.out(3)' }, '-=.4');
+  };
+  const reset = sec => $$('[data-count]', sec).forEach(el => (el.textContent = (+(el.dataset.from || 0)).toFixed(+(el.dataset.dec || 0))));
+
+  gsap.matchMedia().add({
+    journey: '(min-width: 1100px) and (min-height: 620px) and (prefers-reduced-motion: no-preference)',
+    still: '(prefers-reduced-motion: reduce)',
+  }, ctx => {
+    const { journey, still } = ctx.conditions;
+    if (still) return;
+
     // scroll progress along the bottom edge of the nav
     const bar = Object.assign(document.createElement('div'), { className: 'progress' });
     document.querySelector('.nav')?.append(bar);
     gsap.to(bar, { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: .3 } });
 
-    // hero: eyebrow, headline word by word, then the rest, then the live audit card
+    // hero: headline word by word, then the rest, then the live audit card
     const h1 = document.querySelector('.hero h1');
     if (h1) {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.from('.hero .eyebrow', { y: 12, autoAlpha: 0, duration: .5 })
-        .from(words(h1), { yPercent: 110, duration: .9, stagger: .07 }, '-=.2')
+      const words = window.SplitText ? SplitText.create(h1, { type: 'words', mask: 'words' }).words : [h1];
+      gsap.timeline({ defaults: { ease: 'power3.out' } })
+        .from(words, { yPercent: 110, duration: .9, stagger: .07 })
         .from('.hero .sub', { y: 18, autoAlpha: 0, duration: .7 }, '-=.55')
-        .from('.hero .ctas .btn', { y: 16, autoAlpha: 0, scale: .94, stagger: .1, duration: .55 }, '-=.45')
+        .from('.hero .ctas .btn', { y: 16, autoAlpha: 0, stagger: .1, duration: .55 }, '-=.45')
         .from('.hero .console', { y: 60, autoAlpha: 0, rotateX: 10, transformPerspective: 1000, transformOrigin: '50% 100%', duration: 1.1 }, '-=.9')
         .from('#demoOut li', { x: -14, autoAlpha: 0, stagger: .05, duration: .4 }, '-=.5');
-      root.classList.remove('pre-anim');
-      // the card drifts a little slower than the page, for depth
-      gsap.to('.hero .console', { y: -40, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
     }
-
-    // every section heading rises in word by word
-    $$('section h2, .doc h2').forEach(h => gsap.from(words(h), {
-      yPercent: 105, autoAlpha: 0, duration: .8, stagger: .05, ease: 'power3.out',
-      scrollTrigger: { trigger: h, start: 'top 88%', once: true },
-    }));
-
-    // cards, panes, table rows and list items arrive in small staggered waves
-    const wave = (sel, from) => {
-      const els = $$(sel);
-      if (!els.length) return;
-      gsap.set(els, { autoAlpha: 0, ...from });
-      ScrollTrigger.batch(els, { start: 'top 90%', once: true,
-        onEnter: b => gsap.to(b, { autoAlpha: 1, x: 0, y: 0, scale: 1, rotate: 0, duration: .75, stagger: .08, ease: 'power3.out', overwrite: true }) });
-    };
-    wave('#numbers .card, #see .card, #install .card', { y: 40 });
-    wave('.steps .card', { y: 50, scale: .96 });
-    wave('.pane', { y: 50 });
-    wave('.cmds tr', { x: -30 });
-    wave('.rules .card', { y: 40 });
-    wave('.rules li', { x: -16 });
-    wave('.doc table tr, .doc pre, .callout', { y: 16 });
-
-    // icons in the "See it" cards spin in when their card arrives
-    $$('#see .card .db-ico .lucide').forEach(ic => gsap.from(ic, { rotate: -120, scale: 0, duration: .8, ease: 'back.out(2)', scrollTrigger: { trigger: ic, start: 'top 90%', once: true } }));
-
-    // link ports and headers: each table's header strip wipes in after the table arrives
-    $$('.db-head').forEach(h => gsap.from(h, { clipPath: 'inset(0 100% 0 0)', duration: .7, ease: 'power3.inOut', scrollTrigger: { trigger: h, start: 'top 90%', once: true } }));
-
-    // the numbers count up (and 4 counts down to 0: the criticals Eskima fixed)
-    $$('[data-count]').forEach(el => {
-      const to = +el.dataset.count, from = +(el.dataset.from || 0), dec = +(el.dataset.dec || 0), o = { v: from };
-      el.textContent = from.toFixed(dec);
-      gsap.to(o, { v: to, duration: 1.6, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true },
-        onUpdate: () => (el.textContent = o.v.toFixed(dec)) });
-    });
-
-    // before / after: the migration prints like a terminal, then the tallies pop
-    const after = document.getElementById('baAfter');
-    if (after) {
-      const tl = gsap.timeline({ scrollTrigger: { trigger: after, start: 'top 80%', once: true } });
-      tl.fromTo(after, { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', duration: 2, ease: 'steps(28)' })
-        .from('#baBeforeTally .lvl, #baAfterTally .lvl', { scale: 0, duration: .45, stagger: .08, ease: 'back.out(3)' }, '-=.4');
-    }
+    root.classList.remove('pre-anim');
 
     // magnetic primary buttons: they lean toward the pointer
     if (matchMedia('(hover: hover)').matches) $$('.btn.big, .install .btn.primary').forEach(b => {
@@ -80,16 +59,98 @@ addEventListener('DOMContentLoaded', () => { // after site.js has turned <i data
       b.addEventListener('pointerleave', () => { x(0); y(0); });
     });
 
-    // live audit: when you type, only findings that are new slide in
-    const out = document.getElementById('demoOut'), box = document.getElementById('demoSql');
-    if (out && box) {
-      let seen = new Set($$('#demoOut li').map(li => li.textContent));
-      box.addEventListener('input', () => {
-        const fresh = $$('#demoOut li').filter(li => !seen.has(li.textContent));
-        if (fresh.length) gsap.from(fresh, { x: -16, autoAlpha: 0, backgroundColor: 'rgba(0,113,227,.12)', duration: .5, stagger: .04, ease: 'power3.out' });
-        seen = new Set($$('#demoOut li').map(li => li.textContent));
-      });
+    const secs = $$('main section, .doc');
+    secs.forEach(reset);
+    if (!journey || !document.querySelector('.hero')) {
+      secs.forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 80%', once: true, onEnter: () => enter(s) }));
+      return;
     }
+    return buildJourney(secs);
   });
-  root.classList.remove('pre-anim'); // reduced motion: show everything at once
+
+  function buildJourney(secs) {
+    const hero = document.querySelector('.hero'), main = document.querySelector('main'), parts = [hero, ...secs];
+    const stage = Object.assign(document.createElement('div'), { className: 'stage' });
+    const world = Object.assign(document.createElement('div'), { className: 'world' });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('wires');
+    world.append(svg, ...parts); stage.append(world); main.before(stage);
+    document.body.classList.add('journey');
+
+    // lay the parts out: P1, right P2, down P3, left P4, down P5, (zoom out), down P6, far right P7, down P8...
+    const W = 1240, gx = 360, gy = 280, far = 1500, box = [];
+    const put = (i, x, y) => { gsap.set(parts[i], { x, y }); box[i] = { x, y, w: W, h: parts[i].offsetHeight }; };
+    const bottom = (...is) => Math.max(...is.map(i => box[i].y + box[i].h));
+    put(0, 0, 0);
+    if (parts[1]) put(1, W + gx, 0);
+    if (parts[2]) put(2, W + gx, bottom(0, 1) + gy);
+    if (parts[3]) put(3, 0, box[2].y);
+    if (parts[4]) put(4, 0, bottom(2, 3) + gy);
+    for (let i = 5; i < parts.length; i++)
+      i === 5 ? put(i, 0, bottom(4) + gy * 2) : i === 6 ? put(i, W + far, box[5].y) : put(i, box[i - 1].x, bottom(i - 1) + gy);
+
+    // connectors between consecutive parts: a faint dashed track, and a bright wire that draws as the camera travels
+    const wires = [];
+    for (let i = 0; i < parts.length - 1; i++) {
+      const a = box[i], b = box[i + 1], side = Math.abs(a.y - b.y) < 10;
+      const ya = a.y + Math.min(a.h / 2, 300), yb = b.y + Math.min(b.h / 2, 300);
+      const [x1, y1, x2, y2] = side ? (b.x > a.x ? [a.x + W, ya, b.x, yb] : [a.x, ya, b.x + W, yb]) : [a.x + W / 2, a.y + a.h, b.x + W / 2, b.y];
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const d = side ? `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}` : `M${x1} ${y1} C${x1} ${my} ${x2} ${my} ${x2} ${y2}`;
+      svg.insertAdjacentHTML('beforeend', `<path class="track" d="${d}"/><path class="wire" d="${d}"/><circle class="port" cx="${x1}" cy="${y1}" r="10"/><circle class="port" cx="${x2}" cy="${y2}" r="10"/>`);
+      const wire = svg.querySelectorAll('.wire')[i], len = wire.getTotalLength();
+      gsap.set(wire, { strokeDasharray: len, strokeDashoffset: len });
+      wires.push(wire);
+    }
+    const ext = box.reduce((m, b) => ({ x: Math.max(m.x, b.x + b.w), y: Math.max(m.y, b.y + b.h) }), { x: 0, y: 0 });
+    gsap.set(svg, { attr: { width: ext.x + 40, height: ext.y + 40 } });
+
+    // the camera looks at a point of the canvas at a zoom level
+    const vw = stage.clientWidth, vh = stage.clientHeight, cam = { x: 0, y: 0, s: 1 };
+    const fit = Math.min(1, vw * .92 / W);
+    const apply = () => gsap.set(world, { x: vw / 2 - cam.x * cam.s, y: vh / 2 - cam.y * cam.s, scale: cam.s });
+    const tall = b => b.h * fit > vh * .9;
+    const top = b => tall(b) ? b.y + vh * .5 / fit - 40 / fit : b.y + b.h / 2; // tall parts start at their top...
+    const low = b => tall(b) ? b.y + b.h - vh * .5 / fit + 40 / fit : top(b);  // ...and the camera pans down them
+    Object.assign(cam, { x: W / 2, y: top(box[0]), s: fit }); apply();
+
+    const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onUpdate: apply });
+    const read = i => { const b = box[i]; if (tall(b)) tl.to(cam, { y: low(b), duration: (low(b) - top(b)) * fit / 650 }); tl.to({}, { duration: .5 }); };
+    tl.addLabel('top'); read(0);
+    for (let i = 1; i < parts.length; i++) {
+      const b = box[i], id = parts[i].id || 'p' + i;
+      if (i === 5) { // zoom out over parts 1-5 as one diagram, then dive down into part 6 rising from below
+        const s = Math.min(vw * .9 / (box[1].x + W), vh * .9 / bottom(4));
+        tl.addLabel('overview').to(cam, { x: (box[1].x + W) / 2, y: bottom(4) / 2, s, duration: 2.2 }).to({}, { duration: .8 });
+        tl.addLabel(id).to(wires[4], { strokeDashoffset: 0, duration: 1.2, ease: 'none' })
+          .to(cam, { x: b.x + W / 2, y: top(b), s: fit, duration: 2.2, ease: 'power3.inOut' }, '<');
+      } else { // travel along the connector, pulling back mid-way; the road to part 7 pulls back further so it feels far
+        const d = i === 6 ? 2.6 : 1.4, dip = i === 6 ? .34 : .7;
+        tl.addLabel(id).to(wires[i - 1], { strokeDashoffset: 0, duration: d, ease: 'none' })
+          .to(cam, { x: b.x + W / 2, y: top(b), duration: d }, '<')
+          .to(cam, { s: fit * dip, duration: d / 2, ease: 'sine.out' }, '<')
+          .to(cam, { s: fit, duration: d / 2, ease: 'sine.in' }, '>');
+      }
+      tl.call(enter, [parts[i]], '-=.6');
+      read(i);
+    }
+
+    const st = ScrollTrigger.create({ trigger: stage, start: 'top 60px', end: () => '+=' + tl.duration() * 520, pin: true, scrub: .8, animation: tl });
+    const go = e => { // nav links move the camera to their part
+      const href = e.target.closest('a[href^="#"]')?.getAttribute('href'), id = href?.slice(1);
+      if (!href || (id !== 'top' && tl.labels[id] === undefined)) return;
+      e.preventDefault();
+      scrollTo({ top: id === 'top' ? 0 : st.labelToScroll(id) + 2, behavior: 'smooth' });
+    };
+    document.addEventListener('click', go, true);
+    let t; const onResize = () => { clearTimeout(t); t = setTimeout(() => location.reload(), 400); }; // ponytail: the layout depends on the viewport, so a resize rebuilds by reloading
+    addEventListener('resize', onResize);
+
+    return () => { // leaving journey mode (e.g. reduced motion switched on): back to a normal column
+      document.removeEventListener('click', go, true); removeEventListener('resize', onResize);
+      gsap.set(parts, { clearProps: 'transform' });
+      stage.before(hero); main.append(...secs); stage.remove();
+      document.body.classList.remove('journey');
+    };
+  }
 });

@@ -1,4 +1,4 @@
-# Session Handoff
+﻿# Session Handoff
 
 ## Objective
 
@@ -41,7 +41,7 @@ Ask the owner what to improve next. Ideas not started: SQL Server-specific migra
 
 ## Git Baseline
 
-- Base commit: [set by handoff-baseline.ps1]
+- Base commit: a9820ed6630c5a2a52000574d15b417111d38aeb
 - Branch: main
-- Working tree at handoff: clean after commit
-- Verification: node test.js; check.mjs 0 FAIL / 1 WARN; browser check
+- Working tree at handoff: clean
+- Verification: node test.js passes; web-app-design check.mjs 0 FAIL / 1 WARN; browser check in light, dark and 375px

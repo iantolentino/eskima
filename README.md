@@ -1,5 +1,7 @@
 # Eskima
 
+Website and online tool: **https://eskima.vercel.app**
+
 Eskima checks a database schema for the problems that cause lost data, wrong totals and slow systems later, and turns the fixes you choose into SQL.
 
 You can use it in two ways:
@@ -16,7 +18,7 @@ Both use the same rules, so they always give the same results.
 
 ## Use the website
 
-1. Open `skills/eskima/viewer/index.html` in your browser. Double-clicking the file works; no install or server is needed.
+1. Open https://eskima.vercel.app/app/, or `skills/eskima/viewer/index.html` from this folder. Double-clicking the file works; no install or server is needed.
 2. On the **Upload** page, drop a `.sql` or `.json` file, choose one, or paste the SQL, then press **Analyze schema**. It opens the Overview. **Clear** empties the box and forgets the loaded schema.
 3. Look around, then fix:
 
@@ -118,5 +120,6 @@ skills/eskima/           the skill
   viewer/                the website and the engine (eskima.js)
 commands/                /eskima-audit and /eskima-review
 .claude-plugin/          plugin install files
+site/                    landing page and docs (node site/build.mjs builds dist/ for Vercel)
 test.js                  run with: node test.js
 ```

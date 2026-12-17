@@ -6,7 +6,7 @@
 <title>Docs · Eskima</title>
 <meta name="description" content="How to install and use Eskima: the AI agent skill, the online tool and the command line. Every rule, level and option explained.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script>(() => { const p = sessionStorage.getItem('app.theme') || 'dark'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
+<script>(() => { const n = navigator; if ((n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory || 8) <= 4 || n.connection?.saveData) document.documentElement.classList.add('lite'); /* low-end device or data saver: lighter motion */ const p = sessionStorage.getItem('app.theme') || 'dark'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
 <link rel="stylesheet" href="tokens.css?v=BUILD">
 <link rel="stylesheet" href="site.css?v=BUILD">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
@@ -76,7 +76,7 @@
     </ol>
     <pre>/plugin marketplace add ./eskima
 /plugin install eskima@eskima</pre>
-    <p>The skill and both commands are now available in every project.</p>
+    <p>The skill and all three commands are now available in every project.</p>
     <h3>By hand</h3>
     <p>Copy the files into your Claude Code folders (PowerShell, from inside the <code>eskima</code> folder):</p>
     <pre>Copy-Item -Recurse skills\eskima "$env:USERPROFILE\.claude\skills\eskima"
@@ -96,6 +96,8 @@ Copy-Item commands\*.md "$env:USERPROFILE\.claude\commands\"</pre>
     <p>The report lists Critical, Warning and Suggestion findings, each marked "automatic fix" or "fix by hand", and ends with what is already good. Without <code>--fix</code>, the agent asks which fixes to apply before writing anything.</p>
     <h3><code>/eskima-review [file or folder] [focus]</code></h3>
     <p>The full review. The agent reads the app first (README, models, routes, forms, jobs, reports) and writes a short brief: entities, relationships, lifecycles, access patterns, scale, tenancy. Then it checks the schema fits that brief, and names the code path that proves each problem, for example "the orders list filters by status and date, but there is no index for it".</p>
+    <h3><code>/eskima-optimize [file or folder] [focus]</code></h3>
+    <p>Makes the database faster. The agent collects the queries the app really runs (ORM calls, raw SQL, list and search endpoints, dashboards, reports, jobs) and checks each one: indexes that match the WHERE and ORDER BY, N+1 loops, <code>SELECT *</code>, lists without a limit, deep <code>OFFSET</code> pagination, functions on indexed columns, <code>LIKE '%term%'</code>, counting whole tables, heavy reports on live tables. It reports indexes to add (with the column order explained), indexes to drop, query fixes in your own ORM, and the <code>EXPLAIN</code> statements for you to run on a copy of production data. It never runs SQL itself.</p>
     <h3>In other agents</h3>
     <table>
       <tr><th>Claude Code</th><th>Any other agent, in words</th></tr>
@@ -103,6 +105,8 @@ Copy-Item commands\*.md "$env:USERPROFILE\.claude\commands\"</pre>
       <tr><td><code>/eskima-audit db/schema.sql --fix</code></td><td>"Run an Eskima audit on db/schema.sql and apply the automatic fixes"</td></tr>
       <tr><td><code>/eskima-review</code></td><td>"Review this app's database with Eskima"</td></tr>
       <tr><td><code>/eskima-review orders</code></td><td>"Eskima review, focus on orders"</td></tr>
+      <tr><td><code>/eskima-optimize</code></td><td>"Optimize my database speed with Eskima"</td></tr>
+      <tr><td><code>/eskima-optimize orders list</code></td><td>"Eskima, make the orders list faster"</td></tr>
     </table>
     <h3>Plain words</h3>
     <p>"Design the database for this app" makes the agent read the project, write <code>schema.sql</code> plus migrations in your framework's style, and audit them before showing you.</p>
@@ -157,6 +161,8 @@ node eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out
       <li>Widening an ID also widens every column that links to it.</li>
       <li>Unique indexes come with the query that finds duplicates before you create them.</li>
       <li>On MySQL, the time zone is set to UTC before TIMESTAMP columns become DATETIME.</li>
+      <li>On MySQL, MyISAM tables move to InnoDB and utf8 tables convert to utf8mb4; both rewrite the table, so the script says to run them in a quiet window.</li>
+      <li>On PostgreSQL, text UUID columns become the <code>uuid</code> type, after a reminder to check every value is a valid UUID.</li>
     </ul>
     <p>Run every migration on a copy or a staging database first. On very large tables, change types with expand, migrate, contract: add the new column, copy in batches, then switch.</p>
 

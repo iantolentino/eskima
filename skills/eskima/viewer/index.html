@@ -17,7 +17,7 @@
 <!-- icons: Lucide (ISC), the design system's default set -->
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-<script src="eskima.js?v=1.2"></script>
+<script src="eskima.js?v=1.3"></script>
 <style>
   /* app-specific pieces, built from tokens only */
   .app { overflow: hidden; }
@@ -279,6 +279,7 @@ const VIEWS = {
         <tr><td style="white-space:nowrap"><code>/eskima-audit db/schema.sql --fix</code></td><td>Checks that file and applies every automatic fix straight away.</td></tr>
         <tr><td style="white-space:nowrap"><code>/eskima-review</code></td><td>Reads your app first (models, routes, queries), then checks the schema fits how the app really works and how it will grow.</td></tr>
         <tr><td style="white-space:nowrap"><code>/eskima-review orders</code></td><td>The same review, looking deeper at one area.</td></tr>
+        <tr><td style="white-space:nowrap"><code>/eskima-optimize</code></td><td>Reads the queries your app runs, finds what makes them slow, and writes index migrations and query fixes.</td></tr>
         <tr><td style="white-space:nowrap"><span class="muted">Plain words</span></td><td>"Design the database for this app" writes a new schema.sql and migrations, then checks them.</td></tr>
       </tbody></table>
       <div class="pad" style="margin-top:8px"><h4 style="margin:0 0 6px">3. Review what it wrote</h4><p class="muted" style="margin:0">Claude saves a migration script and an improved schema for you to read. It never runs SQL against your database. Drop the improved schema here to see it as a diagram.</p>

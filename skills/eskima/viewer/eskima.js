@@ -82,6 +82,13 @@
     else column(t, d, at);
   }
 
+  // MySQL table options: ENGINE=..., [DEFAULT] CHARSET=... / CONVERT TO CHARACTER SET ...
+  function options(t, s) {
+    const e = s.match(/\bengine\s*=?\s*(\w+)/i), c = s.match(/\b(?:charset|character\s+set)\s*=?\s*(\w+)/i);
+    if (e) hide(t, 'engine', e[1].toLowerCase());
+    if (c) hide(t, 'charset', c[1].toLowerCase());
+  }
+
   function parse(text) {
     if (/^\s*[\[{]/.test(text)) {
       const j = JSON.parse(text);
@@ -94,17 +101,19 @@
     for (const { text: st, at } of splitTop(sql, ';')) {
       let m;
       if ((m = st.match(new RegExp(`^create\\s+(?:or\\s+replace\\s+)?(?:(?:global|local)\\s+)?(?:temp(?:orary)?\\s+|unlogged\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?${N}\\s*\\(`, 'i')))) {
-        const t = get(m[1]), start = m[0].length;
-        const defs = splitTop(st.slice(start, closeParen(st, start)), ',', at + start);
+        const t = get(m[1]), start = m[0].length, close = closeParen(st, start);
+        const defs = splitTop(st.slice(start, close), ',', at + start);
+        options(t, st.slice(close + 1));
         const last = defs[defs.length - 1];
         hide(t, 'open', at + start);                                  // just after "CREATE TABLE x ("
         hide(t, 'end', last ? last.at + last.text.length : at + start); // end of the last definition
         defs.forEach(d => def(t, d.text, d.at));
       } else if ((m = st.match(new RegExp(`^create\\s+(unique\\s+)?index\\s+(?:concurrently\\s+)?(?:if\\s+not\\s+exists\\s+)?(?:${N}\\s+)?on\\s+(?:only\\s+)?${N}\\s*(?:using\\s+\\w+\\s*)?\\(`, 'i')))) {
-        const start = m[0].length;
-        get(m[3]).indexes.push({ cols: list(st.slice(start, closeParen(st, start))), unique: !!m[1] });
+        const start = m[0].length, close = closeParen(st, start);
+        get(m[3]).indexes.push({ cols: list(st.slice(start, close)), unique: !!m[1], partial: /\bwhere\b/i.test(st.slice(close + 1)) });
       } else if ((m = st.match(new RegExp(`^alter\\s+table\\s+(?:only\\s+)?(?:if\\s+exists\\s+)?${N}\\s+`, 'i')))) {
         const t = get(m[1]);
+        options(t, st.slice(m[0].length));
         splitTop(st.slice(m[0].length), ',', at + m[0].length).forEach(({ text: a, at: pa }) => {
           const d = a.replace(/^add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?/i, '');
           if (d !== a) def(t, d, pa + a.length - d.length); // ponytail: only ADD is tracked; DROP/ALTER/RENAME are ignored
@@ -159,10 +168,25 @@
     'enum-type': { level: 'info', title: 'ENUM is hard to extend', checks: 'A column uses the ENUM type.', why: 'Adding a value needs a schema change, which can rewrite the table.', auto: '' },
     'timestamp-type': { level: 'info', title: 'TIMESTAMP type has limits', checks: 'A column uses TIMESTAMP without a time zone.', why: 'MySQL TIMESTAMP stops on 19 January 2038; PostgreSQL timestamp loses the time zone.', auto: 'Changes the type to TIMESTAMPTZ (PostgreSQL) or DATETIME(3) (MySQL).' },
     'duplicate-index': { level: 'info', title: 'Duplicate index', checks: 'Two indexes cover exactly the same columns.', why: 'Every write pays for both; one is wasted.', auto: '' },
+    'card-data-stored': { level: 'critical', title: 'Card number or CVV stored', checks: 'A column is named like a card number or security code (card_number, cc_number, cvv, cvc, pan).', why: 'Card rules (PCI DSS) forbid storing the CVV at all, and card numbers must stay with the payment provider. A leak of this table is a reportable breach.', auto: '' },
+    'password-too-short': { level: 'critical', title: 'Password column too short for a hash', checks: 'A password column is CHAR or VARCHAR shorter than 60, the length of a bcrypt hash.', why: 'A hash does not fit, so the column almost certainly holds plain-text passwords, or hashes get cut off and nobody can log in.', auto: '' },
+    'set-null-not-null': { level: 'critical', title: 'ON DELETE SET NULL on a NOT NULL column', checks: 'A foreign key says ON DELETE SET NULL but its column is NOT NULL.', why: 'Deleting the parent row tries to write NULL where NULL is not allowed, so the delete fails with an error.', auto: '' },
+    'utf8-not-utf8mb4': { level: 'critical', title: 'Text cannot store emoji and some languages', checks: 'A MySQL table uses the utf8 (utf8mb3) character set instead of utf8mb4.', why: 'MySQL utf8 holds only 3 bytes per character. Emoji and some Asian characters make inserts fail, or are silently cut off when strict mode is off.', auto: 'Converts the table to utf8mb4.' },
+    'myisam-engine': { level: 'warning', title: 'Table uses the MyISAM engine', checks: 'A MySQL table uses ENGINE=MyISAM.', why: 'MyISAM has no transactions, no foreign keys and no crash recovery, and locks the whole table on every write.', auto: 'Switches the table to InnoDB.' },
+    'secret-in-column': { level: 'warning', title: 'Secret stored as plain text', checks: 'A column holds an API key, access or refresh token, client secret or private key (and is not named …_hash or …_encrypted).', why: 'Anyone who reads a backup or the table can act as your users or your app. Store a hash of tokens and encrypt keys you must read back.', auto: '' },
+    'uuid-as-text': { level: 'warning', title: 'UUID stored as text', checks: 'A UUID column is CHAR(36) or VARCHAR(36). A warning on PostgreSQL, which has a uuid type; a suggestion on MySQL.', why: 'Text UUIDs take more than twice the space of the binary form, so indexes are larger and slower, and nothing checks the value is a valid UUID.', auto: 'PostgreSQL: changes the type to uuid.' },
+    'boolean-as-text': { level: 'warning', title: 'Yes / no flag stored as text', checks: 'A column named is_…, has_…, can_… or allow_… is CHAR, VARCHAR or TEXT.', why: "'Y', 'yes', 'true' and '1' all mean the same thing but compare differently, so filters miss rows.", auto: '' },
+    'soft-delete-unique': { level: 'warning', title: 'Unique index blocks re-creating deleted rows', checks: 'A table has deleted_at (soft delete) and a unique index that does not take it into account.', why: 'A soft-deleted row keeps its value, so a user who deletes an account cannot sign up again with the same email or slug.', auto: '' },
+    'tenant-unique-scope': { level: 'warning', title: 'Unique across all customers, not within one', checks: 'A multi-tenant table (tenant_id, organization_id, account_id, workspace_id…) has a unique index without that column.', why: 'Two customers cannot use the same slug, email or code, and the error tells one customer the other one exists.', auto: '' },
+    'cascade-history': { level: 'warning', title: 'Deleting a parent erases money or audit history', checks: 'A payments, invoices, transactions, orders, refunds or audit log table uses ON DELETE CASCADE.', why: 'Deleting a customer or account silently deletes financial records and history you are often required to keep.', auto: '' },
+    'redundant-index': { level: 'info', title: 'Index already covered by another', checks: 'A non-unique index is the first columns of a longer index on the same table.', why: 'The longer index already serves those queries. The extra one slows every write and takes space.', auto: '' },
+    'too-many-indexes': { level: 'info', title: 'Many indexes on one table', checks: 'A table has more than 10 indexes.', why: 'Every insert and update must change every index. Check which ones your queries really use.', auto: '' },
+    'money-no-currency': { level: 'info', title: 'Amount without a currency', checks: 'A table stores amounts (price, total, amount…) but has no currency column.', why: 'Adding a second currency later means guessing which rows were in which currency.', auto: '' },
     'mixed-naming': { level: 'info', title: 'Inconsistent naming style', checks: 'Column names mix camelCase and snake_case.', why: 'People guess names wrong and queries break.', auto: '' },
   };
   const RESERVED = new Set('user order group key table select where from index check column default references desc limit range rank role position values comment'.split(' '));
   const LEVELS = { critical: 0, warning: 1, info: 2 };
+  const my2bool = d => d === 'mysql' ? 'Use BOOLEAN (TINYINT(1)) NOT NULL DEFAULT 0, after mapping the old values.' : 'Use BOOLEAN NOT NULL DEFAULT false, after mapping the old values.';
   const base = type => type.toLowerCase().split(/[\s(\[]/)[0];
   const canon = type => {
     const b = { serial: 'integer', int: 'integer', int4: 'integer', bigserial: 'bigint', int8: 'bigint', smallserial: 'smallint', int2: 'smallint' }[base(type)] || base(type);
@@ -202,11 +226,34 @@
       if (t.columns.length && !t.columns.some(c => /^(created|inserted)_?(at|on|date|time)$/i.test(c.name)))
         add('no-audit-timestamps', T, '', 'No created_at / updated_at columns: no way to debug, sync, or backfill by time.', 'Add created_at and updated_at (timestamp, UTC, NOT NULL DEFAULT now).', !colOf(t, 'created_at'));
 
+      if (dialect === 'mysql' && /^utf8(mb3)?$/.test(t.charset || ''))
+        add('utf8-not-utf8mb4', T, '', `Character set ${t.charset} stores at most 3 bytes per character: emoji and some languages fail to insert.`, 'ALTER TABLE ... CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;', true);
+      if (t.engine === 'myisam') add('myisam-engine', T, '', 'MyISAM: no transactions, no foreign keys, no crash recovery, table-level locks.', 'ALTER TABLE ... ENGINE=InnoDB;', true);
+      const uniques = t.indexes.filter(i => i.unique && i.cols.length && !i.partial); // a partial index (WHERE deleted_at IS NULL) is already scoped
+      const deleted = t.columns.find(c => /^(deleted_at|is_deleted|deleted|archived_at)$/i.test(c.name));
+      if (deleted) for (const u of uniques) if (!u.cols.some(c => c.toLowerCase() === deleted.name.toLowerCase()))
+        add('soft-delete-unique', T, u.cols.join(', '), `Unique (${u.cols.join(', ')}) also counts soft-deleted rows: a deleted ${u.cols.join(', ')} can never be used again.`,
+          dialect === 'postgres' ? `Make it partial: CREATE UNIQUE INDEX ... ON ${T} (${u.cols.join(', ')}) WHERE ${deleted.name} IS NULL;` : `Add ${deleted.name} to the unique index, or move deleted rows to an archive table.`);
+      const tenant = t.columns.find(c => /^(tenant|organization|organisation|org|account|workspace|company|team)_id$/i.test(c.name));
+      // only values people choose (emails, slugs, codes): hashes, tokens and provider references are unique everywhere by design
+      if (tenant) for (const u of uniques) if (u.cols.every(c => /(email|username|slug|name|handle|code|sku|title|subdomain|number|label)$/i.test(c) && !/(hash|token|key|ref)/i.test(c)))
+        add('tenant-unique-scope', T, u.cols.join(', '), `Unique (${u.cols.join(', ')}) applies across every ${tenant.name}: two customers cannot share a value.`, `If values only need to be unique per customer, use UNIQUE (${tenant.name}, ${u.cols.join(', ')}).`);
+      if (t.indexes.length > 10) add('too-many-indexes', T, '', `${t.indexes.length} indexes: every write updates all of them.`, 'Drop the ones no query uses (check pg_stat_user_indexes or sys.schema_unused_indexes).');
+      const money = t.columns.filter(c => /(price|amount|total|cost|balance|salary|fee|payment|revenue)/i.test(c.name) && !/(rate|percent|count|qty|quantity|_id$)/i.test(c.name) && /^(decimal|numeric|money|int|integer|bigint|float|double|real)/.test(base(c.type)));
+      const parentHas = t.fks.some(f => byName.get(f.ref)?.columns.some(c => /currency/i.test(c.name))); // line items take the currency of their order
+      if (money.length && !t.columns.some(c => /currency/i.test(c.name)) && !parentHas)
+        add('money-no-currency', T, money[0].name, `${money.map(c => c.name).join(', ')} stored without a currency column.`, 'Add currency CHAR(3) NOT NULL (ISO 4217, e.g. USD) next to the amounts.');
+
       const seen = new Map();
       for (const ix of [t.pk, ...t.indexes.map(i => i.cols)].filter(x => x.length)) {
         const k = ix.join(',').toLowerCase();
         if (seen.has(k)) add('duplicate-index', T, k, `Index on (${k}) is defined more than once: wasted writes and storage.`, 'Drop the duplicate.');
         seen.set(k, 1);
+      }
+      const all = [t.pk, ...t.indexes.map(i => i.cols)].filter(x => x.length).map(x => x.map(c => c.toLowerCase()));
+      for (const ix of t.indexes.filter(i => !i.unique && i.cols.length)) {
+        const a = ix.cols.map(c => c.toLowerCase()), by = all.find(b => b.length > a.length && a.every((c, i) => b[i] === c));
+        if (by) add('redundant-index', T, ix.cols.join(', '), `Index (${ix.cols.join(', ')}) is covered by (${by.join(', ')}): wasted writes and storage.`, 'Drop the shorter index (keep it only if a foreign key on MySQL needs it).');
       }
 
       for (const f of t.fks) {
@@ -228,6 +275,10 @@
         });
         if (dialect !== 'mysql' && !leads(t, f.cols))
           add('fk-not-indexed', T, cols, `Foreign key (${cols}) has no index: joins and ON DELETE checks on ${f.ref} do full scans (${sq ? 'SQLite' : 'PostgreSQL'} does not index foreign keys by itself).`, `CREATE INDEX idx_${shortName(T)}_${f.cols.join('_')} ON ${T} (${cols});`, true);
+        if (f.onDelete === 'SET NULL' && f.cols.some(cn => colOf(t, cn) && !colOf(t, cn).nullable))
+          add('set-null-not-null', T, cols, `ON DELETE SET NULL on NOT NULL (${cols}): deleting a ${f.ref} row fails with an error.`, 'Make the column nullable, or use ON DELETE RESTRICT / CASCADE.');
+        if (f.onDelete === 'CASCADE' && /^(payments?|invoices?|transactions?|ledger(_entries)?|audit_?logs?|audits?|orders?|charges?|refunds?|payouts?)$/i.test(shortName(T)))
+          add('cascade-history', T, cols, `Deleting a ${f.ref} row deletes its ${shortName(T)}: financial or audit records disappear.`, 'Use ON DELETE RESTRICT and soft-delete or anonymise the parent instead.');
         if (!f.onDelete) add('fk-no-on-delete', T, cols, `No ON DELETE rule for → ${f.ref}: decide explicitly (RESTRICT, CASCADE, SET NULL).`);
       }
 
@@ -248,6 +299,17 @@
         }
         if (/(_ids|_list|_csv)$/i.test(n) && /^(char|varchar|text|nvarchar|json|jsonb|string)$/.test(b))
           add('multi-value-column', T, n, `${n} stores a list in one column (breaks 1NF): no FK integrity, no index, painful queries.`, 'Use a junction table (parent_id, child_id) with a composite primary key.');
+        const len = +((c.type.match(/\((\d+)/) || [])[1] || 0), text = /^(char|varchar|text|nvarchar|nchar|string|character|tinytext)$/.test(b);
+        if (/^(cvv2?|cvc|card_?(number|num|no|cvv|cvc)|cc_?(number|num|no)|credit_?card(_number)?|pan)$/i.test(n))
+          add('card-data-stored', T, n, `${n} looks like card data: storing a CVV is never allowed, and card numbers belong with the payment provider.`, 'Remove the column. Keep the provider token and the last 4 digits only.');
+        if (/^(user_?)?(password|passwd|pwd|pass)$/i.test(n) && /^(char|varchar|nvarchar|character)$/.test(b) && len && len < 60)
+          add('password-too-short', T, n, `${n} is ${c.type}: too short for a bcrypt or argon2 hash, so passwords are likely stored as plain text.`, 'Store only a hash: password_hash VARCHAR(255), written with bcrypt or argon2.');
+        if (/(api_?key|secret|access_?token|refresh_?token|auth_?token|private_?key|client_?secret)$/i.test(n) && !/(hash|digest|encrypted|_enc|prefix|last4|hint)/i.test(n) && text)
+          add('secret-in-column', T, n, `${n} keeps a secret in plain text: a leaked backup gives away working credentials.`, 'Store a SHA-256 hash of tokens (compare hashes on login), or encrypt keys the app must read back.');
+        if (!sq && (/(^|_)(uuid|guid)$/i.test(n) || /(^id|_id)$/i.test(n)) && /^(char|varchar|character)$/.test(b) && len === 36)
+          add('uuid-as-text', T, n, `UUID stored as ${c.type}: 36 bytes instead of 16, bigger and slower indexes, no validation.`, dialect === 'mysql' ? 'Use BINARY(16) with UUID_TO_BIN(), or keep CHAR(36) if the app needs the text form.' : 'Use the uuid type.', dialect === 'postgres', dialect === 'mysql' ? 'info' : 'warning');
+        if (/^(is|has|can|should|allow|allows)_/i.test(n) && text)
+          add('boolean-as-text', T, n, `${n} is a yes/no flag stored as ${c.type}: 'Y', 'yes' and '1' compare differently.`, my2bool(dialect));
         if (RESERVED.has(n.toLowerCase())) add('reserved-word', T, n, `Column name "${n}" is a reserved word: every query must quote it.`, 'Rename (e.g. sort_order, user_id, group_name).');
         if (b === 'enum') add('enum-type', T, n, 'ENUM: adding values needs a schema migration (table rewrite on some engines).', 'For values that will grow, use a lookup table + FK; keep ENUM/CHECK only for fixed sets.');
         if (!sq && b === 'timestamp' && !/\bwith time zone/i.test(c.type))
@@ -320,6 +382,16 @@
           break;
         }
         case 'fk-not-indexed': index(sql, t, f.column.split(', '), false); break;
+        case 'uuid-as-text':
+          sql.push('-- every existing value must already be a valid UUID: check before running');
+          setType(sql, t, c, 'UUID', 'UUID', `${qi(c.name)}::uuid`);
+          break;
+        case 'myisam-engine': case 'utf8-not-utf8mb4': {
+          const s = f.rule === 'myisam-engine' ? `ALTER TABLE ${qt(t.name)} ENGINE=InnoDB;` : `ALTER TABLE ${qt(t.name)} CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`;
+          sql.push('-- rewrites the whole table: run it in a quiet window, or with an online schema change tool on big tables', s);
+          tail.push(s);
+          break;
+        }
         case 'likely-unique':
           sql.push(`-- fails if duplicates exist: find them with SELECT ${qi(c.name)}, count(*) FROM ${qt(t.name)} GROUP BY 1 HAVING count(*) > 1;`);
           index(sql, t, [c.name], true);

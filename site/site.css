@@ -261,11 +261,11 @@ footer { background: color-mix(in srgb, var(--bg) 85%, transparent); }
 .stage { position: relative; z-index: 1; height: calc(100vh - 60px); overflow: hidden; }
 .world { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
 .journey .world > .hero, .journey .world > section { position: absolute; top: 0; left: 0; width: 1240px; margin: 0; padding: 72px 0; overflow: visible;
-  border: 1px solid var(--separator); border-radius: 32px; background: color-mix(in srgb, var(--bg) 93%, transparent); box-shadow: var(--shadow-float); }
+  border: 1px solid var(--separator); border-radius: 32px; background: color-mix(in srgb, var(--bg) 93%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.18); contain: layout paint; }
 .journey .world > .hero { padding: 96px 0; }
 .journey .world .wrap { width: 1120px; }
 .wires { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .wires .track { fill: none; stroke: var(--tint); stroke-width: 3; stroke-dasharray: 10 12; opacity: .3; }
-.wires .wire { fill: none; stroke: var(--tint); stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 8px var(--tint)); }
+.wires .wire { fill: none; stroke: var(--tint); stroke-width: 5; stroke-linecap: round; } /* no filter: it would be recomputed every frame while the camera zooms */
 .wires .port { fill: var(--surface); stroke: var(--tint); stroke-width: 3; }
 .journey .site-bg { opacity: .3; }

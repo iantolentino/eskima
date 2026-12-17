@@ -48,6 +48,11 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - Enumerations: `CHECK (status IN (...))` or `ENUM` only for small sets that are fixed by code. Sets that business users extend → lookup table + FK. (suggestion) `[auto: enum-type]`
 - Files/blobs: store in object storage; keep `storage_key`, `content_type`, `byte_size`, `checksum` in the DB.
 - IPs: `INET` (PG) / `VARBINARY(16)` (MySQL). Emails: `VARCHAR(320)`, compared case-insensitively (`CITEXT` or a lowercased unique index).
+- UUIDs use the native type: `uuid` in PostgreSQL, `BINARY(16)` with `UUID_TO_BIN()` in MySQL; `CHAR(36)` is twice the size and slows every index. (warning on PostgreSQL, suggestion on MySQL) `[auto: uuid-as-text]`
+- Yes/no flags are `BOOLEAN NOT NULL DEFAULT false`, never `'Y'`/`'yes'`/`'1'` text. (warning) `[auto: boolean-as-text]`
+- MySQL text is `utf8mb4`. `utf8` (utf8mb3) cannot hold emoji or some Asian characters: inserts fail or are cut off. (critical) `[auto: utf8-not-utf8mb4]`
+- MySQL tables use InnoDB. MyISAM has no transactions, foreign keys or crash recovery. (warning) `[auto: myisam-engine]`
+- Store a currency (`CHAR(3)`, ISO 4217) next to amounts, or on the parent row they belong to. (suggestion) `[auto: money-no-currency]`
 
 ## 4. Nullability, defaults and constraints
 
@@ -69,6 +74,8 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - 1:1: FK column with a `UNIQUE` constraint (or shared PK). Prefer it only for splitting optional/rarely-read/sensitive data off a wide table.
 - Polymorphic associations (`commentable_type` + `commentable_id`) cannot have FKs. Prefer one nullable FK per target with a `CHECK` that exactly one is set, or a separate junction per target. (warning)
 - Self-references (trees): `parent_id` FK to the same table. For deep/large hierarchies add a materialized path or closure table so subtree reads don't need recursion everywhere.
+- `ON DELETE SET NULL` only on nullable columns; on `NOT NULL` it makes the parent delete fail. (critical) `[auto: set-null-not-null]`
+- Payments, invoices, transactions, orders, refunds and audit logs never `ON DELETE CASCADE`: use `RESTRICT` and soft-delete or anonymise the parent. (warning) `[auto: cascade-history]`
 
 ## 6. Normalization
 
@@ -87,6 +94,7 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - Partial/filtered indexes for hot subsets (`WHERE deleted_at IS NULL`, `WHERE status = 'pending'`).
 - Large text search → full-text index or a search engine, not `LIKE '%x%'`.
 - On live big tables create indexes online (`CREATE INDEX CONCURRENTLY` in PG; `ALGORITHM=INPLACE, LOCK=NONE` / online DDL tools in MySQL).
+- An index that is the first columns of a longer one is redundant. (suggestion) `[auto: redundant-index]`. More than ~10 indexes on one table needs a reason. (suggestion) `[auto: too-many-indexes]`
 
 ## 8. Audit, history and deletion
 
@@ -95,6 +103,7 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - Decide per table: hard delete, soft delete (`deleted_at`), or archive table. Soft delete needs every query and unique constraint to respect it — use it only where restore/audit is a real requirement.
 - History that matters (prices, statuses, permissions) → append-only history/event table, or temporal/versioned rows (`valid_from`, `valid_to`). Overwriting in place loses it forever.
 - Optimistic concurrency for records edited by multiple users: `version INT NOT NULL DEFAULT 0`.
+- With soft deletes, unique indexes ignore deleted rows: `CREATE UNIQUE INDEX ... WHERE deleted_at IS NULL` (PostgreSQL), or include the delete marker. Otherwise a deleted email or slug can never be used again. (warning) `[auto: soft-delete-unique]`
 
 ## 9. Scale and future-proofing
 
@@ -107,6 +116,7 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - **Large values**: keep big TEXT/JSON/blobs out of hot tables (side table or object storage) so hot rows stay small.
 - **Internationalization**: Unicode everywhere; translatable content in `<entity>_translations (entity_id, locale, ...)`.
 - **Configurable vocabularies** (statuses, categories, types business users add) are lookup tables, not code enums.
+- In multi-tenant tables, values people choose (email, slug, code, name) are unique per tenant: `UNIQUE (tenant_id, slug)`. (warning) `[auto: tenant-unique-scope]`
 
 ## 10. Migrations and change safety
 
@@ -126,11 +136,32 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 - PII (names, emails, phones, addresses, government ids, health, financial): list it, keep it in as few tables as possible, encrypt highly sensitive fields at rest, plan erasure (GDPR/Data Privacy Act right to be forgotten) without breaking FKs — e.g. anonymize in place.
 - Don't log PII or secrets into audit/event JSON blobs.
 - Least privilege: the app's DB user cannot `DROP`/`ALTER`; migrations run with a separate role.
+- Never store card numbers or CVV/CVC: keep the payment provider token and the last 4 digits. (critical) `[auto: card-data-stored]`
+- Passwords are stored only as a bcrypt/argon2 hash in `password_hash VARCHAR(255)`; a `password` column shorter than 60 means plain text. (critical) `[auto: password-too-short]`
+- API keys and access/refresh tokens are stored hashed (SHA-256), and keys the app must read back are encrypted. (warning) `[auto: secret-in-column]`
 
 ## 12. Documentation
 
 - Comment every non-obvious table and column in the DDL (`COMMENT ON` / `COMMENT '...'`): units, allowed values, source of truth, why it is nullable.
 - Keep the ER view current: regenerate it with the Eskima viewer after each migration.
+
+## 13. Query performance (used by `/eskima-optimize`)
+
+Find the app's hot paths first (list and search endpoints, dashboards, reports, jobs), then check each one:
+
+- **Index the real query.** Every WHERE, JOIN and ORDER BY on a big table is served by an index. Column order: equality filters first, then the range or sort column. `WHERE org_id = ? AND status = ? ORDER BY created_at DESC` needs `(org_id, status, created_at)`.
+- **Covering indexes** for very hot reads: add the selected columns (`INCLUDE (...)` in PostgreSQL) so the table is not read at all.
+- **Partial indexes** for hot subsets: `WHERE deleted_at IS NULL`, `WHERE status = 'pending'`.
+- **No N+1.** A query inside a loop over rows becomes one query with a join or an `IN (...)`: eager loading (`include`, `with`, `joinedload`, `select_related`, `prefetch_related`).
+- **No `SELECT *`** on wide tables or tables with large text/JSON columns in lists: select the columns the screen shows.
+- **Every list has a `LIMIT`.** Deep `OFFSET` pagination reads and throws away every skipped row: use keyset pagination (`WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT 50`).
+- **Keep indexed columns bare.** `WHERE lower(email) = ?`, `WHERE DATE(created_at) = ?` or a type cast skip the index: use an expression index or a range (`created_at >= ? AND created_at < ?`).
+- **No leading wildcard.** `LIKE '%term%'` scans the table: full-text search (`tsvector` + GIN, MySQL FULLTEXT) or trigram indexes (`pg_trgm`).
+- **Do not count the whole table** for page numbers or badges: cache the count, keep a counter column, or show "more".
+- **Batch writes.** Insert and update in batches, not one statement per row; keep transactions short.
+- **Heavy reports** read from a summary table, a materialized view refreshed on a schedule, or a read replica, not the live tables on every page load.
+- **Time-series tables** that grow without end (events, logs, metrics) are partitioned by time and old partitions are dropped or archived.
+- **Measure, do not guess.** Confirm with `EXPLAIN (ANALYZE, BUFFERS)` (PostgreSQL) or `EXPLAIN ANALYZE` (MySQL) on production-sized data, and with `pg_stat_statements` or the slow query log. Look for sequential scans on big tables, estimated rows far from actual rows, and sorts or hashes spilling to disk.
 
 ---
 

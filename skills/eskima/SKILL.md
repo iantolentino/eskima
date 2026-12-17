@@ -15,7 +15,7 @@ Eskima has three parts, all in this skill folder:
 
 Paths below are relative to this skill's folder. Always run the CLI with the absolute path to it.
 
-Slash commands (Claude Code plugin): `/eskima-audit` checks a schema on its own and offers fixes; `/eskima-review` reads the app first and reviews the schema against it. Both follow the workflow below. Other agents (Codex, Cursor, Copilot, Gemini CLI) run the same workflow when asked in words, for example "audit my schema with Eskima".
+Slash commands (Claude Code plugin): `/eskima-audit` checks a schema on its own and offers fixes; `/eskima-review` reads the app first and reviews the schema against it; `/eskima-optimize` reads the app's queries and makes them faster (standards section 13). All follow the workflow below. Other agents (Codex, Cursor, Copilot, Gemini CLI) run the same workflow when asked in words, for example "audit my schema with Eskima".
 
 ## Workflow
 

@@ -9,7 +9,7 @@ You can use it in two ways:
 | | Website | AI agent (Claude Code) |
 |---|---|---|
 | For | Looking at a schema and fixing it yourself | Letting Claude review your project and write the fixes |
-| How | Open a page, upload a `.sql` file | Type `/eskima-audit` or `/eskima-review` |
+| How | Open a page, upload a `.sql` file | Type `/eskima-audit`, `/eskima-review` or `/eskima-optimize` |
 | Gives you | Diagram, tree, spreadsheet, issue list, migration script | A written review, migration files, an improved schema |
 
 Both use the same rules, so they always give the same results.
@@ -86,6 +86,7 @@ Slash commands are a Claude Code feature. In other agents ask in words, for exam
 | `/eskima-audit db/schema.sql --fix` | Same, for that file, and applies every automatic fix straight away |
 | `/eskima-review` | Reads your app first (models, routes, queries), then checks that the schema fits how the app really works and will grow |
 | `/eskima-review orders` | Same, looking deeper at one area |
+| `/eskima-optimize` | Reads the queries your app really runs, finds what makes them slow (missing indexes, N+1 loops, deep pagination, full scans), and writes the index migrations and query fixes |
 | "Design the database for this app" | Reads the app, writes a new `schema.sql` and migrations, then checks them |
 
 Claude writes migration files for you to review. It never runs SQL against your database.
@@ -131,7 +132,7 @@ skills/eskima/           the skill
   SKILL.md               instructions Claude follows
   references/            the schema standards
   viewer/                the website and the engine (eskima.js)
-commands/                /eskima-audit and /eskima-review
+commands/                /eskima-audit, /eskima-review and /eskima-optimize
 .claude-plugin/          plugin install files
 site/                    landing page and docs (node site/build.mjs builds dist/ for Vercel)
 test.js                  run with: node test.js

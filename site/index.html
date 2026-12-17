@@ -6,7 +6,7 @@
 <title>Eskima · database schemas that survive growth</title>
 <meta name="description" content="Eskima is a skill for AI coding agents and a free online tool. It reads your app, designs or audits your database schema against standards for large systems, and turns the fixes you pick into migration SQL.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script>(() => { const p = sessionStorage.getItem('app.theme') || 'dark'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
+<script>(() => { const n = navigator; if ((n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory || 8) <= 4 || n.connection?.saveData) document.documentElement.classList.add('lite'); /* low-end device or data saver: lighter motion */ const p = sessionStorage.getItem('app.theme') || 'dark'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
 <link rel="stylesheet" href="tokens.css?v=BUILD">
 <link rel="stylesheet" href="site.css?v=BUILD">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
@@ -71,7 +71,7 @@ CREATE TABLE orders (
   <div class="wrap">
     <h2>Fixed rules. Same answer every time.</h2>
     <div class="grid g4">
-      <div class="card stat" data-table="rules"><b data-count="19">19</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
+      <div class="card stat" data-table="rules"><b data-count="33">33</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
       <div class="card stat" data-table="levels"><b data-count="3">3</b><span>Levels</span><p>Critical, warning, suggestion. Decided by what breaks if nobody fixes it.</p></div>
       <div class="card stat" data-table="criticals_fixed"><b>4<small> → </small><span data-count="0" data-from="4">0</span></b><span>Criticals</span><p>On the 8-table shop example, after applying the automatic fixes once.</p></div>
       <div class="card stat" data-table="scale_3000_tables"><b><span data-count="0.1" data-dec="1">0.1</span><small>s</small></b><span>For 3,000 tables</span><p>Built for big systems: checks are instant, the tree and diagram load lazily.</p></div>
@@ -132,6 +132,7 @@ CREATE TABLE orders (
       <tr><td><code>/eskima-audit db/schema.sql --fix</code></td><td><code>Run an Eskima audit on db/schema.sql and apply the automatic fixes</code></td><td>Checks that file and applies every automatic fix straight away.</td></tr>
       <tr><td><code>/eskima-review</code></td><td><code>Review this app's database with Eskima</code></td><td>Reads your app first (models, routes, queries), then checks the schema fits how the app works and how it will grow.</td></tr>
       <tr><td><code>/eskima-review orders</code></td><td><code>Eskima review, focus on orders</code></td><td>The same review, going deeper on one area.</td></tr>
+      <tr><td><code>/eskima-optimize</code></td><td><code>Optimize my database speed with Eskima</code></td><td>Reads the queries your app really runs, finds what makes them slow (missing indexes, N+1, deep pagination, full scans) and writes the index migrations and query fixes.</td></tr>
       <tr><td colspan="2"><code>Design the database for this app</code></td><td>Reads the app, writes a new schema.sql and migrations, then audits them.</td></tr>
     </tbody></table>
   </div>
@@ -148,7 +149,7 @@ CREATE TABLE orders (
       <div class="card"><h3>Claude Code</h3><p>Open Claude Code in the folder that contains <code>eskima</code> and type:</p>
         <div class="code-block"><pre id="c1">/plugin marketplace add ./eskima
 /plugin install eskima@eskima</pre><button class="btn small copy" data-copy="c1">Copy</button></div>
-        <p style="margin-top:12px">Adds the skill and the two slash commands to every project.</p></div>
+        <p style="margin-top:12px">Adds the skill and the three slash commands to every project.</p></div>
       <div class="card"><h3>Codex and agents with skills</h3><p>Copy the skill folder into the agent's skills folder, for Codex:</p>
         <div class="code-block"><pre id="c2">cp -r eskima/skills/eskima ~/.codex/skills/</pre><button class="btn small copy" data-copy="c2">Copy</button></div>
         <p style="margin-top:12px">The agent picks it up whenever you ask about a database schema.</p></div>

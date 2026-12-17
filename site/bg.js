@@ -5,7 +5,10 @@
   const canvas = document.querySelector('.site-bg');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // lite (low-end device or data saver): fewer tables, fewer pixels, fewer frames; very weak devices get one still frame
+  const lite = document.documentElement.classList.contains('lite'), weak = (navigator.hardwareConcurrency || 8) <= 2 || navigator.connection?.saveData;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || weak, FRAME = lite ? 1000 / 20 : 1000 / 30; // the background never needs 60 fps
+  let drawn = 0;
   let W = 0, H = 0, dpr = 1, tables = [], links = [], pulses = [], scan = null, colors = {}, running = true, last = 0, nextScan = 1200;
 
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -14,12 +17,12 @@
 
   function build() {
     const r = canvas.getBoundingClientRect();
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = lite ? 1 : Math.min(devicePixelRatio || 1, 1.5);
     W = r.width; H = r.height;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // ponytail: count scales with the screen area, capped at 36 for slow machines
-    const n = Math.max(12, Math.min(36, Math.round(W * H / 28000)));
+    const n = Math.max(lite ? 8 : 12, Math.min(lite ? 14 : 36, Math.round(W * H / (lite ? 60000 : 28000))));
     // spread on a loose grid, one table per cell, so they never pile up
     const cols = Math.max(2, Math.round(Math.sqrt(n * W / H))), rowsN = Math.ceil(n / cols), cw = W / cols, ch = H / rowsN;
     tables = Array.from({ length: n }, (_, i) => ({
@@ -126,9 +129,11 @@
 
   function frame(now) {
     if (!running) return;
-    const dt = Math.min(48, now - (last || now)); last = now;
-    step(dt); draw(dt);
     requestAnimationFrame(frame);
+    if (now - drawn < FRAME) return; // frame cap
+    drawn = now;
+    const dt = Math.min(80, now - (last || now)); last = now;
+    step(dt); draw(dt);
   }
 
   readColors(); build();

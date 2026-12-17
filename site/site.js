@@ -129,9 +129,9 @@ addEventListener('DOMContentLoaded', () => {
     });
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
-  addEventListener('scroll', queue, { passive: true });
+  let settle; // cards slide in with GSAP after a scroll: redraw once more when they have landed
+  addEventListener('scroll', () => { queue(); clearTimeout(settle); settle = setTimeout(queue, 1200); }, { passive: true });
   addEventListener('resize', queue);
   new ResizeObserver(queue).observe(document.body);
-  setInterval(queue, 500); // cards slide in with GSAP; keep the ends attached while they move
   draw();
 });

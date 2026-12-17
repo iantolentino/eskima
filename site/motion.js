@@ -28,10 +28,11 @@ addEventListener('DOMContentLoaded', () => {
   const reset = sec => $$('[data-count]', sec).forEach(el => (el.textContent = (+(el.dataset.from || 0)).toFixed(+(el.dataset.dec || 0))));
 
   gsap.matchMedia().add({
-    journey: '(min-width: 1100px) and (min-height: 620px) and (prefers-reduced-motion: no-preference)',
+    // the journey needs a big screen, a mouse or trackpad (touch scrolling a pinned stage feels sticky) and a capable device
+    journey: '(min-width: 1100px) and (min-height: 620px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
     still: '(prefers-reduced-motion: reduce)',
   }, ctx => {
-    const { journey, still } = ctx.conditions;
+    const { still } = ctx.conditions, lite = root.classList.contains('lite'), journey = ctx.conditions.journey && !lite;
     if (still) return;
 
     // scroll progress along the bottom edge of the nav
@@ -53,7 +54,7 @@ addEventListener('DOMContentLoaded', () => {
     root.classList.remove('pre-anim');
 
     // magnetic primary buttons: they lean toward the pointer
-    if (matchMedia('(hover: hover)').matches) $$('.btn.big, .install .btn.primary').forEach(b => {
+    if (!lite && matchMedia('(hover: hover)').matches) $$('.btn.big, .install .btn.primary').forEach(b => {
       const x = gsap.quickTo(b, 'x', { duration: .4, ease: 'power3' }), y = gsap.quickTo(b, 'y', { duration: .4, ease: 'power3' });
       b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); x((e.clientX - r.left - r.width / 2) * .25); y((e.clientY - r.top - r.height / 2) * .35); });
       b.addEventListener('pointerleave', () => { x(0); y(0); });
@@ -107,7 +108,7 @@ addEventListener('DOMContentLoaded', () => {
 
     // the camera looks at a point of the canvas at a zoom level
     const vw = stage.clientWidth, vh = stage.clientHeight, cam = { x: 0, y: 0, s: 1 };
-    const fit = Math.min(1, vw * .92 / W);
+    const fit = Math.min(1.25, vw * .92 / W); // large monitors zoom in a little so text is not tiny
     const apply = () => gsap.set(world, { x: vw / 2 - cam.x * cam.s, y: vh / 2 - cam.y * cam.s, scale: cam.s });
     const tall = b => b.h * fit > vh * .9;
     const top = b => tall(b) ? b.y + vh * .5 / fit - 40 / fit : b.y + b.h / 2; // tall parts start at their top...

@@ -112,4 +112,33 @@ const lr = improve(lite, lm, lf, lf.filter(x => x.auto).map(x => x.id), 'sqlite'
 assert(lr.migration.includes('CREATE INDEX idx_notes_folder_id ON notes (folder_id);'));
 assert(!/CONCURRENTLY|TIMESTAMPTZ|now\(\)/.test(lr.migration), lr.migration);
 
+// development rules: each fires on the mistake and stays quiet on the correct version
+const dev = `CREATE TABLE accounts (id BIGINT PRIMARY KEY, currency CHAR(3)) ENGINE=MyISAM DEFAULT CHARSET=utf8;
+CREATE TABLE members (id BIGINT PRIMARY KEY, account_id BIGINT NOT NULL, email VARCHAR(255), password VARCHAR(32), password_hash VARCHAR(255),
+  api_key VARCHAR(64), token_hash CHAR(64), card_number VARCHAR(19), card_last4 CHAR(4), is_admin CHAR(1), deleted_at DATETIME,
+  UNIQUE KEY uq_email (email), UNIQUE KEY uq_token (token_hash), KEY k_acc (account_id), KEY k_acc_mail (account_id, email),
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE payments (id BIGINT PRIMARY KEY, account_id BIGINT NOT NULL, amount DECIMAL(19,4), FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`;
+const dm = parse(dev), df = audit(dm, dialectOf(dev));
+const dh = (rule, table, col) => df.some(x => x.rule === rule && x.table === table && (col === undefined || x.column === col));
+assert(dh('myisam-engine', 'accounts') && dh('utf8-not-utf8mb4', 'accounts') && !dh('utf8-not-utf8mb4', 'members'));
+assert(dh('password-too-short', 'members', 'password') && !dh('password-too-short', 'members', 'password_hash'));
+assert(dh('secret-in-column', 'members', 'api_key') && !dh('secret-in-column', 'members', 'token_hash'));
+assert(dh('card-data-stored', 'members', 'card_number') && !dh('card-data-stored', 'members', 'card_last4'));
+assert(dh('boolean-as-text', 'members', 'is_admin'));
+assert(dh('soft-delete-unique', 'members', 'email') && dh('tenant-unique-scope', 'members', 'email') && !dh('tenant-unique-scope', 'members', 'token_hash'));
+assert(dh('redundant-index', 'members', 'account_id'));
+assert(dh('set-null-not-null', 'members', 'account_id') && dh('cascade-history', 'payments', 'account_id'));
+assert(!dh('money-no-currency', 'payments')); // the parent account holds the currency
+const dr = improve(dev, dm, df, df.filter(x => x.auto).map(x => x.id), 'mysql');
+assert(dr.migration.includes('ALTER TABLE accounts ENGINE=InnoDB;') && dr.migration.includes('CONVERT TO CHARACTER SET utf8mb4'));
+assert(!find(dr.after, 'myisam-engine') && !find(dr.after, 'utf8-not-utf8mb4'), 'fixed schema re-audits clean');
+
+// PostgreSQL: text UUIDs become uuid; a partial unique index already respects soft deletes
+const pgu = `CREATE TABLE docs (id CHAR(36) PRIMARY KEY, slug TEXT NOT NULL, deleted_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
+CREATE UNIQUE INDEX uq_docs_slug ON docs (slug) WHERE deleted_at IS NULL;`;
+const um = parse(pgu), uf = audit(um, 'postgres');
+assert(find(uf, 'uuid-as-text', 'id').auto && !find(uf, 'soft-delete-unique'));
+assert(improve(pgu, um, uf, [find(uf, 'uuid-as-text', 'id').id], 'postgres').migration.includes('TYPE UUID USING id::uuid'));
+
 console.log('ok', f.length, 'findings,', r.steps.length, 'fixes applied,', r.after.length, 'findings left');

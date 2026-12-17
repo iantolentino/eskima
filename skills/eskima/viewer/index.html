@@ -146,6 +146,13 @@
   .card-head span { font-size: 12px; }
   .card > .card-head + * { margin-top: 0; }
   a.nav-item { color: inherit; text-decoration: none; }
+  .stat { overflow: hidden; padding: 0 0 16px; border-radius: 12px; box-shadow: var(--shadow-card), 0 0 0 1px var(--separator); }
+  .stat > :not(.stat-head) { margin-inline: 20px; }
+  .stat > .meter { width: auto; } /* the margins already set its width */
+  .stat > .stat-head { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-bottom: 12px; padding: 0 16px; border-bottom: 1px solid var(--separator);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 13%, var(--surface)), color-mix(in srgb, var(--tint) 5%, var(--surface))); }
+  .stat-head .ico { flex: none; width: 15px; height: 15px; color: var(--tint); }
+  .stat-head code { overflow: hidden; padding: 0; background: none; font: 600 12.5px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--label); text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -245,11 +252,18 @@ function go(p) { location.hash = '#/' + p; }
 addEventListener('hashchange', () => { page = PAGES[location.hash.slice(2)] ? location.hash.slice(2) : 'home'; closeSide(); render(); $('#page').scrollTop = 0; });
 
 // card titles read like table names, as on the website: "Tables needing attention" -> tables_needing_attention
+const tableName = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 function tableHeads(root) {
   root.querySelectorAll('.card-head > h3').forEach(h => {
     if (h.dataset.db || h.children.length) return;
     h.dataset.db = 1; h.title = h.textContent;
-    h.innerHTML = `<i data-lucide="table-2" class="ico"></i><code>${esc(h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''))}</code>`;
+    h.innerHTML = `<i data-lucide="table-2" class="ico"></i><code>${esc(tableName(h.textContent))}</code>`;
+  });
+  // number tiles: the label becomes the table header, the number sits below it
+  root.querySelectorAll('.stat > span:first-child:not(.meter)').forEach(l => {
+    if (l.classList.contains('stat-head')) return;
+    l.className = 'stat-head'; l.title = l.textContent;
+    l.innerHTML = `<i data-lucide="table-2" class="ico"></i><code>${esc(tableName(l.textContent))}</code>`;
   });
 }
 
@@ -340,7 +354,7 @@ const VIEWS = {
       <div class="stat"><span>Tables</span><b>${ts.length}</b><small>${ts.reduce((n, t) => n + t.columns.length, 0)} columns, ${ts.reduce((n, t) => n + t.fks.length, 0)} links</small><span class="meter"><span style="width:${ts.length ? Math.round((ts.length - flagged) / ts.length * 100) : 0}%"></span></span></div>
       <div class="stat"><span>Critical issues</span><b style="color:${c ? 'var(--red)' : 'var(--green)'}">${c}</b><small>${c ? 'Fix before going live' : 'Nothing will break data'}</small><span class="meter"><span style="width:${Math.min(100, c * 10)}%;background:var(--red)"></span></span></div>
       <div class="stat"><span>Warnings</span><b style="color:${w ? 'var(--orange)' : 'var(--green)'}">${w}</b><small>${i} suggestions as well</small><span class="meter"><span style="width:${Math.min(100, w * 5)}%;background:var(--orange)"></span></span></div>
-      <div class="stat"><span>Fixable automatically</span><b>${autos}</b><small>of ${findings.length} issues</small><span class="meter"><span style="width:${findings.length ? autos / findings.length * 100 : 0}%"></span></span></div>
+      <div class="stat"><span>Automatic fixes</span><b>${autos}</b><small>of ${findings.length} issues</small><span class="meter"><span style="width:${findings.length ? autos / findings.length * 100 : 0}%"></span></span></div>
     </div>
     <div class="card ov-fix"><div class="card-head"><h3>Fix these first</h3><span>${c} critical</span></div>
       ${c ? `<table class="table log"><tbody>${findings.filter(f => f.level === 'critical').slice(0, 6).map(f => `<tr><td style="width:1%">${chipFor(f.level)}</td><td>${esc(RULES[f.rule].title)}${f.column ? ` in <b>${esc(f.column)}</b>` : ''}<span class="what-more">${esc(f.msg)}</span></td><td class="when">${tchip(f.table)}</td></tr>`).join('')}</tbody></table>

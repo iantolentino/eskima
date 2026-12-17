@@ -134,12 +134,24 @@
     .page-head .field { width: 100%; }
     .canvas-card { height: 60svh; }
   }
+
+  /* ---------- same look as the website: containers are database tables ---------- */
+  a.wordmark { color: inherit; text-decoration: none; }
+  .card { border-radius: 12px; box-shadow: var(--shadow-card), 0 0 0 1px var(--separator); }
+  .card-head { align-items: center; min-height: 40px; padding: 0 var(--gap); margin-bottom: 8px; border-bottom: 1px solid var(--separator);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 13%, var(--surface)), color-mix(in srgb, var(--tint) 5%, var(--surface))); }
+  .card-head h3 { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+  .card-head h3 .ico { flex: none; width: 15px; height: 15px; color: var(--tint); }
+  .card-head h3 code { overflow: hidden; padding: 0; background: none; font: 600 12.5px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--label); text-overflow: ellipsis; white-space: nowrap; }
+  .card-head span { font-size: 12px; }
+  .card > .card-head + * { margin-top: 0; }
+  a.nav-item { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <aside class="sidebar" id="side">
-    <div class="sidebar-logo"><div class="wordmark"><span class="mark logo"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e90ff"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#eg)"/><path d="M13.2 9H10v14h3.2M10 16h3.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="14.4" y="7.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/><rect x="14.4" y="14.4" width="6.4" height="3.2" rx="1.6" fill="#fff" opacity=".9"/><circle cx="23.6" cy="16" r="1.9" fill="#34d399"/><rect x="14.4" y="21.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/></svg></span>Eskima</div></div>
+    <div class="sidebar-logo"><a class="wordmark" href="../" title="Eskima website"><span class="mark logo"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e90ff"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#eg)"/><path d="M13.2 9H10v14h3.2M10 16h3.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="14.4" y="7.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/><rect x="14.4" y="14.4" width="6.4" height="3.2" rx="1.6" fill="#fff" opacity=".9"/><circle cx="23.6" cy="16" r="1.9" fill="#34d399"/><rect x="14.4" y="21.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/></svg></span>Eskima</a></div>
     <div id="nav"></div>
   </aside>
   <div class="stage">
@@ -179,7 +191,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const plural = (n, w, p = w + 's') => `${n} ${n === 1 ? w : p}`;
-const icons = () => window.lucide?.createIcons({ attrs: { 'stroke-width': 1.75 } });
+// Lucide keeps data-lucide on the icons it draws, so every call would redraw every icon on the page (the sidebar too).
+// Drop the marker once drawn: later calls only draw new placeholders.
+const icons = () => { window.lucide?.createIcons({ attrs: { 'stroke-width': 1.75 } }); document.querySelectorAll('svg[data-lucide]').forEach(s => s.removeAttribute('data-lucide')); };
 const RULES = Eskima.RULES;
 
 const PAGES = {
@@ -230,6 +244,15 @@ const tchip = n => `<button class="link-chip" data-act="table" data-t="${esc(n)}
 function go(p) { location.hash = '#/' + p; }
 addEventListener('hashchange', () => { page = PAGES[location.hash.slice(2)] ? location.hash.slice(2) : 'home'; closeSide(); render(); $('#page').scrollTop = 0; });
 
+// card titles read like table names, as on the website: "Tables needing attention" -> tables_needing_attention
+function tableHeads(root) {
+  root.querySelectorAll('.card-head > h3').forEach(h => {
+    if (h.dataset.db || h.children.length) return;
+    h.dataset.db = 1; h.title = h.textContent;
+    h.innerHTML = `<i data-lucide="table-2" class="ico"></i><code>${esc(h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''))}</code>`;
+  });
+}
+
 function render() {
   renderNav();
   $('#title').textContent = PAGES[page].title;
@@ -238,18 +261,28 @@ function render() {
   $('#page').innerHTML = needs && !has() ? noSchema() : VIEWS[page]();
   AFTER[page]?.();
   renderDrawer();
+  tableHeads($('#page'));
   icons();
 }
 
 function renderNav() {
-  const crit = count(findings, 'critical');
+  const nav = $('#nav'), crit = count(findings, 'critical');
   const extra = { issues: findings.length ? `<span class="count">${findings.length}</span>` : '', improved: selected.size ? `<span class="count">${selected.size}</span>` : '' };
-  let html = '', group = null;
-  for (const [k, p] of Object.entries(PAGES)) {
-    if (p.group !== group) { if (group !== null) html += '</nav>'; html += (p.group ? `<div class="nav-label">${p.group}</div>` : '') + '<nav class="nav">'; group = p.group; }
-    html += `<button class="nav-item" data-act="go" data-p="${k}" ${k === page ? 'aria-current="true"' : ''}><i data-lucide="${p.icon}" class="ico"></i>${p.title}${extra[k] || ''}</button>`;
+  if (!nav.firstChild) { // first call: build the menu; later calls only update it, so the drawn icons stay
+    let html = '', group = null;
+    for (const [k, p] of Object.entries(PAGES)) {
+      if (p.group !== group) { if (group !== null) html += '</nav>'; html += (p.group ? `<div class="nav-label">${p.group}</div>` : '') + '<nav class="nav">'; group = p.group; }
+      html += `<button class="nav-item" data-act="go" data-p="${k}"><i data-lucide="${p.icon}" class="ico"></i>${p.title}</button>`;
+    }
+    nav.innerHTML = html + `<a class="nav-item" href="../docs"><i data-lucide="book-open" class="ico"></i>Docs</a><a class="nav-item" href="../"><i data-lucide="house" class="ico"></i>Website</a></nav><div id="navStats"></div>`;
+    icons();
   }
-  $('#nav').innerHTML = html + '</nav>' + (crit ? `<div class="stats" style="margin-top:auto"><div><span>Critical issues</span><b style="color:var(--red)">${crit}</b></div></div>` : '');
+  nav.querySelectorAll('button.nav-item').forEach(b => {
+    b.toggleAttribute('aria-current', b.dataset.p === page);
+    b.querySelector('.count')?.remove();
+    if (extra[b.dataset.p]) b.insertAdjacentHTML('beforeend', extra[b.dataset.p]);
+  });
+  $('#navStats').innerHTML = crit ? `<div class="stats" style="margin-top:auto"><div><span>Critical issues</span><b style="color:var(--red)">${crit}</b></div></div>` : '';
 }
 
 const head = (title, badge, tools = '') => `<div class="page-head"><h2>${title}${badge != null ? `<span class="count-badge">${badge}</span>` : ''}</h2>${tools}</div>`;

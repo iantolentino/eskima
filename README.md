@@ -49,19 +49,18 @@ The `examples` folder has three schemas to upload, from small to large:
 
 ### Install
 
-Inside Claude Code:
+Download this project folder, open Claude Code in the folder that contains it, and type:
 
 ```
-/plugin marketplace add iantolentino/eskima
+/plugin marketplace add ./eskima
 /plugin install eskima@eskima
 ```
 
-Or copy the files by hand (PowerShell):
+Or copy the files by hand (PowerShell, run from inside the `eskima` folder):
 
 ```powershell
-git clone https://github.com/iantolentino/eskima.git "$env:TEMP\eskima"
-Copy-Item -Recurse "$env:TEMP\eskima\skills\eskima" "$env:USERPROFILE\.claude\skills\eskima"
-Copy-Item "$env:TEMP\eskima\commands\*.md" "$env:USERPROFILE\.claude\commands\"
+Copy-Item -Recurse skills\eskima "$env:USERPROFILE\.claude\skills\eskima"
+Copy-Item commands\*.md "$env:USERPROFILE\.claude\commands\"
 ```
 
 ### Commands

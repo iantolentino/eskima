@@ -86,28 +86,47 @@ addEventListener('keydown', () => (picked = null));
 addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
-// ER links from the hero's live-audit table down to the tables in the next section, with data flowing along them.
-// Redrawn on scroll and resize because the card drifts (parallax) and the layout reflows.
+// ER links chain the page together: the bottom row of tables in each section links to the top row of the next,
+// with data flowing down. Redrawn on scroll and resize because cards drift (parallax), slide in and reflow.
 addEventListener('DOMContentLoaded', () => {
-  const from = document.querySelector('.hero .console'), to = [...document.querySelectorAll('#numbers .card')];
-  if (!from || !to.length) return;
+  const groups = [...document.querySelectorAll('.hero, main section')]
+    .map(s => [...s.querySelectorAll('.console, .pane, .db')].filter(e => !e.parentElement.closest('.console, .pane, .db')))
+    .filter(g => g.length);
+  if (groups.length < 2) return;
   const NS = 'http://www.w3.org/2000/svg', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const svg = document.createElementNS(NS, 'svg');
   svg.classList.add('er-links'); svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = to.map((_, i) => `<path id="erl${i}" class="er-line"/><circle class="er-end" r="4"/>` +
-    (still ? '' : `<circle class="er-dot" r="3"><animateMotion dur="${2.4 + i * .35}s" begin="${i * .4}s" repeatCount="indefinite"><mpath href="#erl${i}"/></animateMotion></circle>`)).join('') + '<circle class="er-end er-start" r="5"/>';
   document.body.append(svg);
-  const paths = svg.querySelectorAll('.er-line'), ends = svg.querySelectorAll('.er-end:not(.er-start)'), start = svg.querySelector('.er-start');
-  let queued = false;
+  const row = (g, edge) => { // the cards sharing the lowest bottom (or highest top), so lines skip cards in between
+    const rs = g.map(e => e.getBoundingClientRect()), v = rs.map(r => r[edge]), best = edge === 'bottom' ? Math.max(...v) : Math.min(...v);
+    return g.filter((_, i) => Math.abs(v[i] - best) < 60);
+  };
+  let key = '', queued = false;
   const draw = () => {
     queued = false;
-    const doc = document.documentElement, f = from.getBoundingClientRect(), x1 = f.left + f.width / 2, y1 = f.bottom + scrollY;
+    const doc = document.documentElement, links = [];
+    for (let k = 0; k < groups.length - 1; k++) {
+      const A = row(groups[k], 'bottom'), B = row(groups[k + 1], 'top'), n = Math.max(A.length, B.length), seen = new Set();
+      for (let t = 0; t < n; t++) {
+        const a = A[n < 2 ? 0 : Math.round(t * (A.length - 1) / (n - 1))], b = B[n < 2 ? 0 : Math.round(t * (B.length - 1) / (n - 1))];
+        if (!seen.has(a) || !seen.has(b)) links.push([a, b]);
+        seen.add(a); seen.add(b);
+      }
+    }
+    const k2 = links.length + ':' + links.map(([a, b]) => groups.flat().indexOf(a) + '-' + groups.flat().indexOf(b)).join();
+    if (k2 !== key) { // rebuild only when the set of links changes, so the travelling dots keep moving smoothly
+      key = k2;
+      svg.innerHTML = links.map((_, i) => `<path id="erl${i}" class="er-line"/><circle class="er-end" r="4"/><circle class="er-end" r="4"/>` +
+        (still ? '' : `<circle class="er-dot" r="3"><animateMotion dur="${2.2 + (i % 4) * .35}s" begin="${(i % 5) * .4}s" repeatCount="indefinite"><mpath href="#erl${i}"/></animateMotion></circle>`)).join('');
+    }
     svg.setAttribute('width', doc.scrollWidth); svg.setAttribute('height', doc.scrollHeight);
-    start.setAttribute('cx', x1); start.setAttribute('cy', y1);
-    to.forEach((c, i) => {
-      const r = c.getBoundingClientRect(), x2 = r.left + r.width / 2, y2 = r.top + scrollY, m = (y1 + y2) / 2;
+    const paths = svg.querySelectorAll('.er-line'), ends = svg.querySelectorAll('.er-end');
+    links.forEach(([a, b], i) => {
+      const f = a.getBoundingClientRect(), r = b.getBoundingClientRect();
+      const x1 = f.left + f.width / 2, y1 = f.bottom + scrollY, x2 = r.left + r.width / 2, y2 = r.top + scrollY, m = (y1 + y2) / 2;
       paths[i].setAttribute('d', `M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`);
-      ends[i].setAttribute('cx', x2); ends[i].setAttribute('cy', y2);
+      ends[i * 2].setAttribute('cx', x1); ends[i * 2].setAttribute('cy', y1);
+      ends[i * 2 + 1].setAttribute('cx', x2); ends[i * 2 + 1].setAttribute('cy', y2);
     });
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };

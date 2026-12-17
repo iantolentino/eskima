@@ -253,6 +253,6 @@ footer .mark { width: 22px; height: 22px; }
 .er-line { fill: none; stroke: var(--tint); stroke-width: 1.6; stroke-dasharray: 6 7; opacity: .55; animation: er-flow 1s linear infinite; }
 .er-end { fill: var(--surface); stroke: var(--tint); stroke-width: 2; }
 .er-dot { fill: var(--tint); filter: drop-shadow(0 0 4px var(--tint)); }
-.hero .wrap, .db, section h2 { position: relative; z-index: 2; }
+.hero .wrap, .db, .pane, main section .wrap > :not(.grid):not(.db) { position: relative; z-index: 2; }
 @keyframes er-flow { to { stroke-dashoffset: -13; } }
 @media (prefers-reduced-motion: reduce) { .er-line { animation: none; } }

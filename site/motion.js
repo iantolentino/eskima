@@ -56,12 +56,6 @@ addEventListener('DOMContentLoaded', () => {
     }
     root.classList.remove('pre-anim');
 
-    // magnetic primary buttons: they lean toward the pointer
-    if (!lite && matchMedia('(hover: hover)').matches) $$('.btn.big, .install .btn.primary').forEach(b => {
-      const x = gsap.quickTo(b, 'x', { duration: .4, ease: 'power3' }), y = gsap.quickTo(b, 'y', { duration: .4, ease: 'power3' });
-      b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); x((e.clientX - r.left - r.width / 2) * .25); y((e.clientY - r.top - r.height / 2) * .35); });
-      b.addEventListener('pointerleave', () => { x(0); y(0); });
-    });
 
     const secs = $$('main section, .doc');
     secs.forEach(s => { reset(s); conceal(s); });
@@ -113,7 +107,14 @@ addEventListener('DOMContentLoaded', () => {
     const vw = stage.clientWidth, vh = stage.clientHeight, cam = { x: 0, y: 0, s: 1 };
     // each part is shown as large as it can be while the whole container fits on screen (up to 125% on big monitors)
     const fit = b => Math.min(1.25, vw * .92 / b.w, vh * .9 / b.h), mid = b => b.y + b.h / 2;
-    const apply = () => gsap.set(world, { x: vw / 2 - cam.x * cam.s, y: vh / 2 - cam.y * cam.s, scale: cam.s });
+    // While moving, the world is one GPU layer (smooth). Once the camera stops, drop the hint so the browser
+    // redraws the text sharp at the final zoom, instead of stretching a picture taken at another zoom (blurry).
+    let rest;
+    const apply = () => {
+      world.style.willChange = 'transform';
+      gsap.set(world, { x: Math.round(vw / 2 - cam.x * cam.s), y: Math.round(vh / 2 - cam.y * cam.s), scale: cam.s });
+      clearTimeout(rest); rest = setTimeout(() => (world.style.willChange = 'auto'), 180);
+    };
     Object.assign(cam, { x: W / 2, y: mid(box[0]), s: fit(box[0]) }); apply();
 
     const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, onUpdate: apply });

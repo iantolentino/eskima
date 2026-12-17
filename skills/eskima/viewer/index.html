@@ -146,6 +146,10 @@
   .card-head span { font-size: 12px; }
   .card > .card-head + * { margin-top: 0; }
   a.nav-item { color: inherit; text-decoration: none; }
+  .btn, .icon-btn { border-radius: 6px; }
+  .btn { box-shadow: inset 0 0 0 1px var(--separator); }
+  .btn.primary { box-shadow: none; }
+  .btn:active, .icon-btn:active { transform: none; }
   .stat { overflow: hidden; padding: 0 0 16px; border-radius: 12px; box-shadow: var(--shadow-card), 0 0 0 1px var(--separator); }
   .stat > :not(.stat-head) { margin-inline: 20px; }
   .stat > .meter { width: auto; } /* the margins already set its width */

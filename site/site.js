@@ -24,7 +24,7 @@ document.addEventListener('click', e => {
   else if (t.matches('[data-theme-toggle]')) {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
-    localStorage.setItem('app.theme', next); // same key as the tool, so both stay in step
+    sessionStorage.setItem('app.theme', next); // every new visit opens dark; a choice lasts for this tab
   } else if (t.matches('[data-menu]')) t.closest('.nav').classList.toggle('open');
   else if (t.matches('[data-copy]')) navigator.clipboard?.writeText(document.getElementById(t.dataset.copy).textContent)
     .then(() => { t.textContent = 'Copied'; setTimeout(() => (t.textContent = 'Copy'), 1500); });

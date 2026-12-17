@@ -6,7 +6,7 @@
 <title>Eskima · database schemas that survive growth</title>
 <meta name="description" content="Eskima is a skill for AI coding agents and a free online tool. It reads your app, designs or audits your database schema against standards for large systems, and turns the fixes you pick into migration SQL.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script>(() => { const p = localStorage.getItem('app.theme') || 'dark'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
+<script>(() => { const p = sessionStorage.getItem('app.theme') || 'dark'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
 <link rel="stylesheet" href="tokens.css?v=BUILD">
 <link rel="stylesheet" href="site.css?v=BUILD">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>

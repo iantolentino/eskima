@@ -7,7 +7,7 @@
   const unq = s => s.replace(/[`"\[\]]/g, '');
   const list = s => s.split(',').map(c => unq(c.trim().split(/[\s(]/)[0])).filter(Boolean);
   const hide = (o, k, v) => Object.defineProperty(o, k, { value: v, writable: true, enumerable: false });
-  const TYPE_RE = /^\w+(?:\s+(?:varying|precision|unsigned|zerofill))*\s*(?:\([^)]*\))?(?:\s+(?:unsigned|zerofill|with(?:out)?\s+time\s+zone))*(?:\s*\[\])?/i;
+  const TYPE_RE = /^\w+(?:\s+(?:varying|precision|unsigned|zerofill))*(?:\s*\([^)]*\))?(?:\s+(?:unsigned|zerofill|with(?:out)?\s+time\s+zone))*(?:\s*\[\])?/i;
 
   // Split on `sep` at paren depth 0, ignoring quoted text and $$ bodies.
   // Returns [{ text, at }] where `at` is the offset of the trimmed text in the original source.
@@ -136,19 +136,20 @@
     return { tables };
   }
 
-  const dialectOf = text => /`|\bauto_increment\b|\bengine\s*=|\bunsigned\b/i.test(text) ? 'mysql' : 'postgres';
+  const dialectOf = text => /`|\bauto_increment\b|\bengine\s*=|\bunsigned\b/i.test(text) ? 'mysql'
+    : /\bautoincrement\b|\bwithout\s+rowid\b|\bpragma\b/i.test(text) ? 'sqlite' : 'postgres';
 
   // ---------- rules: the single source for severity, wording and what can be fixed automatically ----------
   const RULES = {
     'no-primary-key': { level: 'critical', title: 'Missing primary key', checks: 'A table has no PRIMARY KEY.', why: 'Rows cannot be addressed one by one. Updates and deletes can hit the wrong rows, replication and most ORMs need a key, and duplicates cannot be stopped.', auto: 'Adds an id BIGINT identity / auto-increment primary key.' },
     'fk-missing-table': { level: 'critical', title: 'Links to a table that does not exist', checks: 'A FOREIGN KEY points at a table that is not in the schema.', why: 'The schema cannot be created as written, or the link silently protects nothing.', auto: '' },
     'fk-missing-column': { level: 'critical', title: 'Links to a column that does not exist', checks: 'A FOREIGN KEY uses or points at a column that does not exist.', why: 'The constraint fails to create, so nothing stops broken links.', auto: '' },
-    'fk-type-mismatch': { level: 'critical', title: 'Linked columns have different types', checks: 'A foreign key column has a different type, size or sign than the column it points to.', why: 'MySQL refuses to create the constraint; PostgreSQL joins skip indexes. When the parent grows past the smaller type, inserts start failing.', auto: 'Changes the column to the same type as the column it points to.' },
+    'fk-type-mismatch': { level: 'critical', title: 'Linked columns have different types', checks: 'A foreign key column has a different type, size or sign than the column it points to. Critical on MySQL (the key cannot be created) and when the link column is smaller than the key; a warning otherwise.', why: 'MySQL refuses to create the constraint; PostgreSQL joins skip indexes. When the parent grows past the smaller type, inserts start failing.', auto: 'Changes the column to the same type as the column it points to.' },
     'float-money': { level: 'critical', title: 'Money stored as a floating-point number', checks: 'A money-like column (price, amount, total, cost, balance, fee, tax…) is FLOAT, DOUBLE or REAL.', why: 'Floating-point numbers cannot store most decimals exactly, so totals drift by fractions of a cent and reports stop matching.', auto: 'Changes the type to DECIMAL / NUMERIC(19,4).' },
-    'date-as-string': { level: 'critical', title: 'Date stored as text', checks: 'A date-like column (…_at, …_date, birthday) is CHAR, VARCHAR or TEXT.', why: 'Nothing stops invalid dates, sorting is alphabetical, date maths and time zones are impossible, and range queries cannot use indexes.', auto: 'Changes the type to DATE or TIMESTAMPTZ / DATETIME and converts the values.' },
+    'date-as-string': { level: 'critical', title: 'Date stored as text', checks: 'A date-like column (…_at, …_date, birthday) is CHAR, VARCHAR or TEXT. Skipped for SQLite, which stores dates as text by design.', why: 'Nothing stops invalid dates, sorting is alphabetical, date maths and time zones are impossible, and range queries cannot use indexes.', auto: 'Changes the type to DATE or TIMESTAMPTZ / DATETIME and converts the values.' },
     'int-primary-key': { level: 'warning', title: 'ID column will run out of numbers', checks: 'An auto-increment primary key is INT, SMALLINT or similar instead of BIGINT.', why: 'A 32-bit key stops at about 2.1 billion. Busy tables reach that, and widening the key later means rewriting the table and every table that links to it.', auto: 'Widens the key and every column that links to it to BIGINT.' },
-    'fk-not-indexed': { level: 'warning', title: 'Link column has no index', checks: 'A foreign key column is not the first column of any index (skipped for MySQL, which indexes foreign keys itself).', why: 'Joins and parent deletes scan the whole child table. PostgreSQL and SQL Server do not create these indexes for you.', auto: 'Creates an index on the column.' },
-    'implicit-relation': { level: 'warning', title: 'Looks like a link but is not enforced', checks: 'A column named …_id has no FOREIGN KEY.', why: 'Rows can point at records that do not exist, and orphans pile up when parents are deleted.', auto: 'Adds the FOREIGN KEY when the target table can be found by name.' },
+    'fk-not-indexed': { level: 'warning', title: 'Link column has no index', checks: 'A foreign key column is not the first column of any index (skipped for MySQL, which indexes foreign keys itself).', why: 'Joins and parent deletes scan the whole child table. PostgreSQL and SQLite do not create these indexes for you.', auto: 'Creates an index on the column.' },
+    'implicit-relation': { level: 'warning', title: 'Looks like a link but is not enforced', checks: 'A column named …_id has no FOREIGN KEY.', why: 'Rows can point at records that do not exist, and orphans pile up when parents are deleted.', auto: '' },
     'multi-value-column': { level: 'warning', title: 'List of values in one column', checks: 'A column named …_ids or …_list stores several values as text or JSON.', why: 'No integrity, no index, and every query has to split strings. It breaks first normal form.', auto: '' },
     'reserved-word': { level: 'warning', title: 'Name is a reserved SQL word', checks: 'A table or column is named user, order, group, key and similar.', why: 'Every query must quote the name, and tools and ORMs break on it.', auto: '' },
     'wide-table': { level: 'warning', title: 'Too many columns', checks: 'A table has more than 50 columns.', why: 'Wide rows are slow to read and lock, and usually hide several things in one table.', auto: '' },
@@ -177,11 +178,14 @@
     return tables.find(t => names.includes(shortName(t.name).toLowerCase()) && t.pk.length === 1);
   }
 
-  // dialect 'mysql' skips fk-not-indexed: InnoDB creates an index for every foreign key itself.
+  // dialect: 'mysql' skips fk-not-indexed (InnoDB indexes foreign keys itself);
+  // 'sqlite' skips the type rules that do not apply there and cannot ALTER column types or keys.
+  const SQLITE_BY_HAND = new Set(['no-primary-key', 'fk-type-mismatch', 'float-money']);
+  const RANK = { tinyint: 1, smallint: 2, mediumint: 3, integer: 4, bigint: 5 };
   function audit({ tables }, dialect) {
-    const out = [];
-    const add = (rule, table, column, msg, fix = '', auto = false) =>
-      out.push({ id: `${rule}|${table}|${column}`, level: RULES[rule].level, rule, table, column, msg, fix, auto: !!auto });
+    const out = [], sq = dialect === 'sqlite';
+    const add = (rule, table, column, msg, fix = '', auto = false, level = RULES[rule].level) =>
+      out.push({ id: `${rule}|${table}|${column}`, level, rule, table, column, msg, fix, auto: !!auto && !(sq && SQLITE_BY_HAND.has(rule)) });
     const byName = new Map(tables.map(t => [t.name, t]));
     const leads = (t, cols) => [t.pk, ...t.indexes.map(i => i.cols)].some(ix => cols.every((c, i) => (ix[i] || '').toLowerCase() === c.toLowerCase()));
     let camel = 0, snake = 0;
@@ -191,7 +195,7 @@
       if (!t.pk.length) add('no-primary-key', T, '', 'Table has no primary key: rows cannot be addressed reliably, replication/ORMs/updates break.', `Add a surrogate key, e.g. id BIGINT PRIMARY KEY (auto-increment/identity) or a UUIDv7.`, !colOf(t, 'id'));
       if (t.pk.length === 1) {
         const c = colOf(t, t.pk[0]);
-        if (c && c.auto && /^(int|integer|int4|serial|mediumint|smallint|tinyint|smallserial)$/.test(base(c.type)))
+        if (!sq && c && c.auto && /^(int|integer|int4|serial|mediumint|smallint|tinyint|smallserial)$/.test(base(c.type))) // SQLite INTEGER keys are 64-bit
           add('int-primary-key', T, c.name, `Auto-increment ${c.type} key overflows at ~2.1B (signed int) or less; big systems hit this.`, `Use BIGINT (or BIGSERIAL / GENERATED ... AS IDENTITY on bigint).`, true);
       }
       if (t.columns.length > 50) add('wide-table', T, '', `${t.columns.length} columns: wide tables are slow to scan and hard to migrate.`, 'Split rarely-used or 1:1 optional groups into side tables.');
@@ -213,11 +217,16 @@
           const c = colOf(t, cn), rc = colOf(r, f.refCols[i] || '');
           if (!c) add('fk-missing-column', T, cn, `Foreign key column ${cn} does not exist.`);
           if (!rc) add('fk-missing-column', T, cn, `Referenced column ${f.ref}.${f.refCols[i] || '?'} does not exist.`);
-          else if (c && canon(c.type) !== canon(rc.type))
-            add('fk-type-mismatch', T, cn, `${cn} is ${c.type} but ${f.ref}.${rc.name} is ${rc.type}: FK creation fails on MySQL and joins skip indexes.`, `Make ${cn} the same type as ${f.ref}.${rc.name} (${rc.type}).`, true);
+          else if (c && canon(c.type) !== canon(rc.type)) {
+            const [a, b] = [canon(c.type), canon(rc.type)].map(x => RANK[x.split(' ')[0]] || 0), smaller = a && b && a < b;
+            const why = dialect === 'mysql' ? 'MySQL refuses to create this foreign key.'
+              : smaller ? `once ${f.ref} ids pass the ${c.type} limit, inserts here start failing.` : 'joins need a type conversion and may skip indexes.';
+            add('fk-type-mismatch', T, cn, `${cn} is ${c.type} but ${f.ref}.${rc.name} is ${rc.type}: ${why}`, `Make ${cn} the same type as ${f.ref}.${rc.name} (${rc.type}).`, true,
+              dialect === 'mysql' || smaller ? 'critical' : 'warning');
+          }
         });
         if (dialect !== 'mysql' && !leads(t, f.cols))
-          add('fk-not-indexed', T, cols, `Foreign key (${cols}) has no index: joins and ON DELETE checks on ${f.ref} do full scans (PostgreSQL does not auto-index FKs).`, `CREATE INDEX idx_${shortName(T)}_${f.cols.join('_')} ON ${T} (${cols});`, true);
+          add('fk-not-indexed', T, cols, `Foreign key (${cols}) has no index: joins and ON DELETE checks on ${f.ref} do full scans (${sq ? 'SQLite' : 'PostgreSQL'} does not index foreign keys by itself).`, `CREATE INDEX idx_${shortName(T)}_${f.cols.join('_')} ON ${T} (${cols});`, true);
         if (!f.onDelete) add('fk-no-on-delete', T, cols, `No ON DELETE rule for → ${f.ref}: decide explicitly (RESTRICT, CASCADE, SET NULL).`);
       }
 
@@ -227,18 +236,20 @@
         if (/[a-z][A-Z]/.test(n)) camel++; else if (n.includes('_')) snake++;
         if (/(price|amount|total|cost|balance|salary|fee|tax|payment|revenue|money)/i.test(n) && /^(float|double|real|float4|float8)$/.test(b))
           add('float-money', T, n, `Money stored as ${c.type}: binary floats round (0.1 + 0.2 ≠ 0.3), totals drift.`, `Use DECIMAL(19,4) / NUMERIC, or integer minor units (cents).`, true);
-        if (/(_at|_on|_date|_time|^date|birthday|dob)$/i.test(n) && /^(char|varchar|text|nvarchar|string|character)$/.test(b))
+        if (!sq && /(_at|_on|_date|_time|^date|birthday|dob)$/i.test(n) && /^(char|varchar|text|nvarchar|string|character)$/.test(b))
           add('date-as-string', T, n, `Date/time stored as ${c.type}: no validation, wrong sorting, no date math, no index range scans.`, 'Use DATE / TIMESTAMP (store UTC).', true);
         if (/_id$/i.test(n) && !c.pk && !fkCols.has(n.toLowerCase())) {
           const target = guessTarget(tables, n);
+          // fixed by hand: adding the key changes what deleting a parent does, and fails if orphan rows exist
           add('implicit-relation', T, n, `${n} looks like a reference but has no FOREIGN KEY: orphans and dangling ids will accumulate.`,
-            target ? `Add FOREIGN KEY (${n}) REFERENCES ${target.name} (${target.pk[0]}).` : 'Add a FOREIGN KEY constraint (or document it as an external/system id).', !!target);
+            (target ? `Decide what deleting a ${target.name} row should do, remove orphans, then add FOREIGN KEY (${n}) REFERENCES ${target.name} (${target.pk[0]}) ON DELETE <CASCADE | SET NULL | RESTRICT>.` : 'Add a FOREIGN KEY constraint (or document it as an external/system id).')
+            + ' Leave it unlinked if the app deletes parents on purpose (sessions, logs).');
         }
         if (/(_ids|_list|_csv)$/i.test(n) && /^(char|varchar|text|nvarchar|json|jsonb|string)$/.test(b))
           add('multi-value-column', T, n, `${n} stores a list in one column (breaks 1NF): no FK integrity, no index, painful queries.`, 'Use a junction table (parent_id, child_id) with a composite primary key.');
         if (RESERVED.has(n.toLowerCase())) add('reserved-word', T, n, `Column name "${n}" is a reserved word: every query must quote it.`, 'Rename (e.g. sort_order, user_id, group_name).');
         if (b === 'enum') add('enum-type', T, n, 'ENUM: adding values needs a schema migration (table rewrite on some engines).', 'For values that will grow, use a lookup table + FK; keep ENUM/CHECK only for fixed sets.');
-        if (b === 'timestamp' && !/\bwith time zone/i.test(c.type))
+        if (!sq && b === 'timestamp' && !/\bwith time zone/i.test(c.type))
           add('timestamp-type', T, n, 'TIMESTAMP: MySQL stops at 2038-01-19; PostgreSQL "timestamp" has no time zone.', 'MySQL: DATETIME storing UTC. PostgreSQL: TIMESTAMPTZ.', true);
         // unique per tenant, e.g. UNIQUE (organization_id, email), counts as unique
         if (/^(email|username|slug|sku)$/i.test(n) && ![t.pk, ...t.indexes.filter(i => i.unique).map(i => i.cols)].some(ix => ix.some(c => c.toLowerCase() === n.toLowerCase())))
@@ -253,13 +264,13 @@
   // ---------- fixer: selected findings -> migration script + improved full schema ----------
   // The full schema is the original text with surgical edits, so comments, CHECKs and options survive.
   function improve(src, model, findings, ids, dialect = dialectOf(src || '')) {
-    const my = dialect === 'mysql';
+    const my = dialect === 'mysql', sq = dialect === 'sqlite';
     const pick = new Set(ids), order = Object.keys(RULES);
     const chosen = findings.filter(f => pick.has(f.id) && f.auto).sort((a, b) => order.indexOf(a.rule) - order.indexOf(b.rule));
     const T = n => model.tables.find(t => t.name === n);
     const qi = n => /^[a-z_][a-z0-9_$]*$/.test(n) && !RESERVED.has(n) ? n : my ? '`' + n + '`' : `"${n}"`;
     const qt = n => n.split('.').map(qi).join('.');
-    const NUM = my ? 'DECIMAL(19,4)' : 'NUMERIC(19,4)', TS = my ? 'DATETIME(3)' : 'TIMESTAMPTZ', NOW = my ? 'CURRENT_TIMESTAMP(3)' : 'now()';
+    const NUM = my ? 'DECIMAL(19,4)' : 'NUMERIC(19,4)', TS = my ? 'DATETIME(3)' : sq ? 'TEXT' : 'TIMESTAMPTZ', NOW = my ? 'CURRENT_TIMESTAMP(3)' : sq ? 'CURRENT_TIMESTAMP' : 'now()';
     const plain = type => ({ serial: 'INTEGER', bigserial: 'BIGINT', smallserial: 'SMALLINT' })[base(type)] || type;
     const retype = new Map(), adds = [], tail = [], steps = [];
     const key = (t, c) => `${t.name}|${c.name}`;
@@ -271,7 +282,7 @@
     const index = (sql, t, cols, unique) => {
       const s = `CREATE ${unique ? 'UNIQUE ' : ''}INDEX ${qi(`${unique ? 'uq' : 'idx'}_${shortName(t.name)}_${cols.join('_')}`.toLowerCase())} ON ${qt(t.name)} (${cols.map(qi).join(', ')});`;
       tail.push(s);
-      sql.push(my ? s : s.replace('INDEX', 'INDEX CONCURRENTLY') + ' -- outside a transaction; does not lock writes');
+      sql.push(my || sq ? s : s.replace('INDEX', 'INDEX CONCURRENTLY') + ' -- outside a transaction; does not lock writes');
     };
 
     for (const f of chosen) {
@@ -312,18 +323,6 @@
           sql.push(`-- fails if duplicates exist: find them with SELECT ${qi(c.name)}, count(*) FROM ${qt(t.name)} GROUP BY 1 HAVING count(*) > 1;`);
           index(sql, t, [c.name], true);
           break;
-        case 'implicit-relation': {
-          const p = guessTarget(model.tables, c.name), pc = colOf(p, p.pk[0]);
-          if (canon(typeNow(t, c)) !== canon(plain(typeNow(p, pc)))) setType(sql, t, c, plain(typeNow(p, pc)));
-          const name = qi(`fk_${shortName(t.name)}_${c.name}`.toLowerCase());
-          const add = `ALTER TABLE ${qt(t.name)} ADD CONSTRAINT ${name} FOREIGN KEY (${qi(c.name)}) REFERENCES ${qt(p.name)} (${qi(pc.name)})`;
-          tail.push(add + ';');
-          if (my) sql.push('-- fails if some rows point at ids that do not exist: clean those first', add + ';');
-          else sql.push(add + ' NOT VALID;', `ALTER TABLE ${qt(t.name)} VALIDATE CONSTRAINT ${name}; -- checks existing rows without blocking writes`);
-          const indexed = [t.pk, ...t.indexes.map(i => i.cols)].some(ix => (ix[0] || '').toLowerCase() === c.name.toLowerCase());
-          if (!indexed) index(sql, t, [c.name], false);
-          break;
-        }
         case 'no-primary-key': {
           const d = my ? 'id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY';
           adds.push({ t, d, first: true });
@@ -334,8 +333,12 @@
           const defs = [`created_at ${TS} NOT NULL DEFAULT ${NOW}`];
           if (!colOf(t, 'updated_at')) defs.push(`updated_at ${TS} NOT NULL DEFAULT ${NOW}${my ? ' ON UPDATE CURRENT_TIMESTAMP(3)' : ''}`);
           defs.forEach(d => adds.push({ t, d }));
-          sql.push(...defs.map(d => `ALTER TABLE ${qt(t.name)} ADD COLUMN ${d};`));
-          if (!my && defs[1]) sql.push('-- PostgreSQL does not update updated_at by itself: set it in the app or a BEFORE UPDATE trigger');
+          if (sq) { // SQLite cannot add a NOT NULL column with a time default: add it empty, then fill it
+            const cols = defs.map(d => d.split(' ')[0]);
+            sql.push(...cols.map(n => `ALTER TABLE ${qt(t.name)} ADD COLUMN ${n} TEXT;`), `UPDATE ${qt(t.name)} SET ${cols.map(n => `${n} = CURRENT_TIMESTAMP`).join(', ')};`,
+              '-- new rows: set these in the app, or rebuild the table with the definition in the improved schema');
+          } else sql.push(...defs.map(d => `ALTER TABLE ${qt(t.name)} ADD COLUMN ${d};`));
+          if (!my && defs[1]) sql.push(`-- ${sq ? 'SQLite' : 'PostgreSQL'} does not update updated_at by itself: set it in the app or a BEFORE UPDATE trigger`);
           break;
         }
       }
@@ -359,11 +362,13 @@
       if (tail.length) schema = schema.replace(/\s*$/, '') + `\n\n-- Added by Eskima\n${tail.join('\n')}\n`;
     }
 
-    const name = my ? 'MySQL' : 'PostgreSQL';
+    const name = my ? 'MySQL' : sq ? 'SQLite' : 'PostgreSQL';
     const migration = [
       `-- Eskima migration for ${name}: ${steps.length} fix${steps.length === 1 ? '' : 'es'}`,
       '-- Review every statement. Run it on a copy or a staging database first, and back up production.',
       '-- Type changes rewrite the table: on large tables use expand -> migrate -> contract (standards section 10).',
+      ...(my && chosen.some(f => f.rule === 'timestamp-type' || f.rule === 'date-as-string')
+        ? ['', "SET time_zone = '+00:00'; -- TIMESTAMP values are read in the session time zone: UTC keeps them unchanged as DATETIME"] : []),
       '',
       ...steps.map(({ finding: f, sql }) => `-- [${f.level}] ${f.table}${f.column ? '.' + f.column : ''}: ${RULES[f.rule].title}\n${sql.join('\n')}\n`),
     ].join('\n');

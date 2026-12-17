@@ -31,7 +31,7 @@ Both use the same rules, so they always give the same results.
 | Raw schema | See or edit the SQL you uploaded |
 | How it works | How Eskima decides what is critical, and the full list of rules |
 
-Works with MySQL, PostgreSQL, SQLite and SQL Server `CREATE TABLE` scripts. The diagram and icons load from the internet; everything else works offline. Your schema stays in your browser.
+Works with MySQL / MariaDB, PostgreSQL and SQLite `CREATE TABLE` scripts and dumps (`mysqldump`, `pg_dump`). SQL Server scripts are not supported yet. The diagram and icons load from the internet; everything else works offline. Your schema stays in your browser.
 
 ### Try it with the example schemas
 

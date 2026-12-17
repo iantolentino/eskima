@@ -80,7 +80,7 @@ The rulebook for designing and auditing schemas that must survive growth to larg
 
 ## 7. Indexing
 
-- Every FK column is the leading column of some index (PK, unique or plain). PostgreSQL and SQL Server do not create these automatically; without them joins and parent deletes scan the child table. (warning) `[auto: fk-not-indexed]`
+- Every FK column is the leading column of some index (PK, unique or plain). PostgreSQL and SQLite do not create these automatically; without them joins and parent deletes scan the child table. (warning) `[auto: fk-not-indexed]`
 - Index for the queries in the domain brief, not "every column". Each index costs every write.
 - Composite index column order: equality filters first, then range/sort columns. `(tenant_id, status, created_at)` serves `WHERE tenant_id=? AND status=? ORDER BY created_at`.
 - No duplicate or left-prefix-redundant indexes (`(a)` is redundant with `(a, b)`). (suggestion) `[auto: duplicate-index]`

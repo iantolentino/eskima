@@ -1,6 +1,6 @@
 // node test.js — smallest check that parsing and the critical audit rules still work.
 const assert = require('assert');
-const { parse, audit, improve } = require('./skills/eskima/viewer/eskima.js');
+const { parse, audit, improve, dialectOf } = require('./skills/eskima/viewer/eskima.js');
 
 const sql = `
 -- mysql + postgres flavoured on purpose
@@ -64,4 +64,44 @@ for (const x of auto) assert(!left.has(x.id) || x.rule === 'implicit-relation', 
 assert.strictEqual(parse(r.schema).tables.length, 3);
 const my = improve(sql, m, f, auto.map(x => x.id), 'mysql');
 assert(my.migration.includes('MODIFY COLUMN total DECIMAL(19,4)'));
+
+// ---- real-world dumps
+const find = (fs, rule, col) => fs.find(x => x.rule === rule && (!col || x.column === col));
+
+// pg_dump: keys and links added by ALTER TABLE ONLY, schema prefixes, multi-word types
+const pg = `CREATE TABLE public.users (id bigint NOT NULL, created_at timestamp with time zone DEFAULT now() NOT NULL);
+CREATE TABLE public.posts (id bigint NOT NULL, user_id bigint NOT NULL, author_id integer);
+ALTER TABLE ONLY public.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_pkey PRIMARY KEY (id);
+CREATE INDEX posts_user_id_idx ON public.posts USING btree (user_id);
+ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+ALTER TABLE ONLY public.posts ADD CONSTRAINT posts_author_fkey FOREIGN KEY (author_id) REFERENCES public.users(id);`;
+const pm = parse(pg), pf = audit(pm, dialectOf(pg));
+assert.strictEqual(pm.tables[0].columns[1].type, 'timestamp with time zone');
+assert(!find(pf, 'timestamp-type'));
+assert.deepStrictEqual(pm.tables[1].fks.map(x => x.ref), ['public.users', 'public.users']);
+assert(!find(pf, 'fk-not-indexed', 'user_id'));
+assert.strictEqual(find(pf, 'fk-type-mismatch', 'author_id').level, 'critical'); // integer link to a bigint key overflows
+assert.strictEqual(audit(parse(pg.replace('author_id integer', 'author_id numeric')), 'postgres').find(x => x.rule === 'fk-type-mismatch').level, 'warning');
+
+// mysqldump (Laravel): sessions.user_id has no FK on purpose, so it is never auto-fixed
+const my2 = `CREATE TABLE \`users\` (\`id\` bigint unsigned NOT NULL AUTO_INCREMENT, \`created_at\` timestamp NULL DEFAULT NULL, PRIMARY KEY (\`id\`)) ENGINE=InnoDB;
+CREATE TABLE \`sessions\` (\`id\` varchar(255) NOT NULL, \`user_id\` bigint unsigned DEFAULT NULL, PRIMARY KEY (\`id\`), KEY \`s_u\` (\`user_id\`)) ENGINE=InnoDB;`;
+const mm = parse(my2), mf = audit(mm, dialectOf(my2));
+assert.strictEqual(dialectOf(my2), 'mysql');
+assert(find(mf, 'implicit-relation', 'user_id') && !find(mf, 'implicit-relation', 'user_id').auto);
+const mr = improve(my2, mm, mf, mf.filter(x => x.auto).map(x => x.id), 'mysql');
+assert(mr.migration.includes("SET time_zone = '+00:00'") && mr.migration.includes('MODIFY COLUMN created_at DATETIME(3)'));
+assert(!mr.migration.includes('FOREIGN KEY'));
+
+// SQLite: dates are TEXT by design, and fixes must be SQLite syntax
+const lite = `CREATE TABLE "folders" ("id" INTEGER PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL);
+CREATE TABLE "notes" ("id" INTEGER PRIMARY KEY, "folder_id" INTEGER REFERENCES "folders"("id"), "created_at" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`;
+const lm = parse(lite), lf = audit(lm, dialectOf(lite));
+assert.strictEqual(dialectOf(lite), 'sqlite');
+assert(!find(lf, 'date-as-string') && !find(lf, 'int-primary-key'));
+const lr = improve(lite, lm, lf, lf.filter(x => x.auto).map(x => x.id), 'sqlite');
+assert(lr.migration.includes('CREATE INDEX idx_notes_folder_id ON notes (folder_id);'));
+assert(!/CONCURRENTLY|TIMESTAMPTZ|now\(\)/.test(lr.migration), lr.migration);
+
 console.log('ok', f.length, 'findings,', r.steps.length, 'fixes applied,', r.after.length, 'findings left');

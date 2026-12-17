@@ -1,6 +1,6 @@
 ---
 name: eskima
-description: Design, audit and visualize relational database schemas for real applications. Use when the user asks to create, design, generate, review, audit, fix, normalize, scale or document a database schema, tables, ERD, data model, migrations or DDL (MySQL, PostgreSQL, SQLite, SQL Server, Prisma, Laravel, Django, TypeORM, Sequelize), or wants to see a schema as a flowchart, tree, ER diagram or spreadsheet.
+description: Design, audit and visualize relational database schemas for real applications. Use when the user asks to create, design, generate, review, audit, fix, normalize, scale or document a database schema, tables, ERD, data model, migrations or DDL (MySQL, PostgreSQL, SQLite, Prisma, Laravel, Django, TypeORM, Sequelize), or wants to see a schema as a flowchart, tree, ER diagram or spreadsheet.
 ---
 
 # Eskima — schema design, audit and visualization
@@ -10,7 +10,7 @@ Eskima has three parts, all in this skill folder:
 | Path | What it is |
 |---|---|
 | `references/standards.md` | The rulebook. Every design and review decision follows it. Read it before step 2. |
-| `viewer/eskima.js` | Parser, automated auditor, rule catalog (`RULES`) and fixer (`improve`). CLI: `node viewer/eskima.js <schema.sql\|.json> [--json]` audits (exit 1 on critical findings); add `--fix[=all\|rule,rule] [--dialect=postgres\|mysql] [--out=dir]` to write `<name>.migration.sql` and `<name>.improved.sql`. |
+| `viewer/eskima.js` | Parser, automated auditor, rule catalog (`RULES`) and fixer (`improve`). CLI: `node viewer/eskima.js <schema.sql\|.json> [--json]` audits (exit 1 on critical findings); add `--fix[=all\|rule,rule] [--dialect=postgres\|mysql\|sqlite] [--out=dir]` to write `<name>.migration.sql` and `<name>.improved.sql`. |
 | `viewer/index.html` | Viewer site: upload, overview, diagram (detailed or simple flowchart), tree, spreadsheet, issues, improved schema, raw schema, how it works. Built on the web-app-design system (`tokens.css`, `components.css`). Opens straight from disk; drag a schema onto it. |
 
 Paths below are relative to this skill's folder. Always run the CLI with the absolute path to it.
@@ -60,7 +60,7 @@ Run this for any schema you produce and for any schema the user gives you.
    ```
    node <skill-dir>/viewer/eskima.js <file>
    ```
-   It catches mechanical problems: missing PKs, FK type mismatches, missing/unknown FK targets, unindexed FKs, money in floats, dates in strings, implicit relations, list-in-a-column, int keys that overflow, reserved words, and more.
+   The dialect (postgres, mysql, sqlite) is detected from the file; pass `--dialect` if it guesses wrong. SQL Server DDL is not parsed: convert it to PostgreSQL-style DDL first. It catches mechanical problems: missing PKs, FK type mismatches, missing/unknown FK targets, unindexed FKs, money in floats, dates in strings, implicit relations, list-in-a-column, int keys that overflow, reserved words, and more.
 2. **Judgment pass.** Go through every section of `references/standards.md` against the schema *and the domain brief*. The tool cannot see these: wrong cardinality, missing entities, denormalization without a reason, tenancy leaks, indexes that don't match real queries, delete semantics that lose data, hot rows, unbounded growth with no retention/partitioning plan, PII exposure.
 3. **Report** using exactly this format, most severe first:
 
@@ -91,8 +91,8 @@ Tell the user to open `<skill-dir>/viewer/index.html` (double-click works; the d
 
 - **Overview**: health check, what to fix first, most connected tables. Start here.
 - **Diagram**: Detailed (tables with columns and link types) or Simple (boxes and arrows). Centre on one table for big systems.
-- **Tree**: walk from a table to its parents and children, expanding as you go. Best for huge schemas.
-- **Spreadsheet**: every column as a row, filterable, downloadable as CSV for Excel.
+- **Tree**: a branching tree from the schema or one table: columns, parent tables, child tables, issues. Best for huge schemas.
+- **Spreadsheet**: one sheet per table, each row one column (type, required, key, link, issues); download for Excel.
 - **Issues**: findings grouped by level. Tick the automatic fixes to apply.
 - **Improved schema**: confirm the ticked fixes to get a migration script for the existing database and the full schema with the fixes applied (the original file, patched, comments and constraints kept).
 - **Raw schema**: the source text, editable.

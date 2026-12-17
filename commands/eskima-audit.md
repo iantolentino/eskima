@@ -1,6 +1,6 @@
 ---
 description: Audit a database schema for problems that lose data or block growth, then offer the fixes as SQL
-argument-hint: "[schema file or folder] [--fix | --fix=rule,rule] [--dialect=postgres|mysql]"
+argument-hint: "[schema file or folder] [--fix | --fix=rule,rule] [--dialect=postgres|mysql|sqlite]"
 ---
 
 Audit a database schema with the Eskima skill. This checks the schema on its own; use `/eskima-review` to check it against what the app actually does.
@@ -9,7 +9,7 @@ Arguments: $ARGUMENTS
 
 1. **Load the `eskima` skill.** Paths below are relative to its folder (`<skill>`).
 2. **Find the schema.** Use the file or folder in the arguments. With none, look in this project for `schema.sql`, other `.sql` dumps, a migrations folder, `prisma/schema.prisma`, or ORM models. If there are several candidates, ask which one in one question.
-3. **Get SQL DDL.** If the source is Prisma, Laravel, Django, TypeORM, Rails, Sequelize or a migrations folder, write the equivalent `CREATE TABLE` script to a temporary file and say which dialect you used.
+3. **Get SQL DDL.** If the source is Prisma, Laravel, Django, TypeORM, Rails, Sequelize, a migrations folder or SQL Server DDL (not parsed directly), write the equivalent `CREATE TABLE` script to a temporary file and say which dialect you used.
 4. **Automated pass.** Run `node <skill>/viewer/eskima.js <file>` and read every finding.
 5. **Judgment pass.** Go through `<skill>/references/standards.md` against the schema for what the tool cannot see (normalization, delete rules, snapshots of prices or addresses, tenancy columns, growth tables, PII, naming). Do not read application code for this command.
 6. **Report** in the audit format from `SKILL.md` step 3: Critical, Warning, Suggestion, then what is already good. Mark each finding "automatic fix" or "fix by hand".

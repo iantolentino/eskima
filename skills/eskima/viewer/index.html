@@ -16,7 +16,7 @@
 <!-- icons: Lucide (ISC), the design system's default set -->
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
-<script src="eskima.js"></script>
+<script src="eskima.js?v=1.1"></script>
 <style>
   /* app-specific pieces, built from tokens only */
   .app { overflow: hidden; }
@@ -259,7 +259,7 @@ const VIEWS = {
   home() {
     return head('Upload a schema') + `<p class="lead">See your database as a diagram, a tree or a spreadsheet, find the problems that will hurt later, and get an improved schema with the fixes you choose.</p>
     <div class="card"><div class="card-head"><h3>Your schema file</h3><span>.sql or .json</span></div>
-      <div class="drop" data-act="open" role="button" tabindex="0"><i data-lucide="${staged ? 'file-check-2' : 'upload'}" class="ico"></i><b>${staged ? esc(staged.name) : 'Drop a file here, or click to choose one'}</b><span class="muted">${staged ? 'Ready. Press Analyze schema, or click to choose another file.' : 'MySQL, PostgreSQL, SQLite and SQL Server CREATE TABLE scripts, or Eskima JSON'}</span></div>
+      <div class="drop" data-act="open" role="button" tabindex="0"><i data-lucide="${staged ? 'file-check-2' : 'upload'}" class="ico"></i><b>${staged ? esc(staged.name) : 'Drop a file here, or click to choose one'}</b><span class="muted">${staged ? 'Ready. Press Analyze schema, or click to choose another file.' : 'MySQL, PostgreSQL and SQLite CREATE TABLE scripts or dumps, or Eskima JSON'}</span></div>
       <div class="pad"><label class="muted" for="pasteBox" style="display:block;margin-bottom:6px;font-size:var(--fs-small);font-weight:500">Or paste it</label>
         <textarea class="field code" id="pasteBox" style="min-height:140px" spellcheck="false" placeholder="CREATE TABLE users (&#10;  id BIGINT PRIMARY KEY,&#10;  email VARCHAR(255) NOT NULL&#10;);">${esc(staged ? staged.text : '')}</textarea>
         ${err ? `<p class="form-error">This schema could not be read: ${esc(err)}. Check the SQL near that point and try again.</p>` : ''}
@@ -375,7 +375,7 @@ const VIEWS = {
       <div class="empty-actions"><button class="btn" data-act="selectAllGo" ${findings.some(f => f.auto) ? '' : 'disabled'}>Select all automatic fixes</button><button class="btn primary" data-act="go" data-p="issues">Choose fixes</button></div></div></div>`;
     const before = l => count(findings, l), after = l => result?.after ? count(result.after, l) : null;
     return head('Improved schema', null, `<span class="push"></span><label class="muted" for="dialectSel">Database</label>
-      <select class="field" id="dialectSel"><option value="postgres" ${dialect === 'postgres' ? 'selected' : ''}>PostgreSQL</option><option value="mysql" ${dialect === 'mysql' ? 'selected' : ''}>MySQL / MariaDB</option></select>`)
+      <select class="field" id="dialectSel"><option value="postgres" ${dialect === 'postgres' ? 'selected' : ''}>PostgreSQL</option><option value="mysql" ${dialect === 'mysql' ? 'selected' : ''}>MySQL / MariaDB</option><option value="sqlite" ${dialect === 'sqlite' ? 'selected' : ''}>SQLite</option></select>`)
       + `<p class="lead">Step 1: check the fixes. Step 2: confirm. Eskima then shows a migration script for a database that already exists and the full improved schema for new installs. Nothing runs by itself: you copy the SQL and run it.</p>
       <div class="card"><div class="card-head"><h3>Selected fixes</h3><span>${chosen.length}</span></div>
         <table class="table log"><tbody>${chosen.map(f => `<tr><td style="width:1%">${chipFor(f.level)}</td><td>${esc(RULES[f.rule].title)}${f.column ? ` in <b>${esc(f.column)}</b>` : ''}<span class="what-more">${esc(RULES[f.rule].auto)}</span></td><td class="when">${tchip(f.table)}</td><td style="width:1%"><button class="icon-btn" data-act="unselect" data-id="${esc(f.id)}" aria-label="Remove this fix"><i data-lucide="x"></i></button></td></tr>`).join('')}</tbody></table>

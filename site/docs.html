@@ -28,7 +28,7 @@
     <span class="push"></span>
     <button class="icon-btn" data-theme-toggle aria-label="Switch light or dark"><i data-lucide="sun-moon" class="ico"></i></button>
     <button class="icon-btn menu-btn" data-menu aria-label="Open the menu"><i data-lucide="menu" class="ico"></i></button>
-    <a class="btn primary small" href="app/"><i data-lucide="square-arrow-out-up-right" class="ico"></i><span class="lbl-long">Use the Tool Online</span></a>
+    <a class="btn primary small tool-btn" href="app/"><i data-lucide="square-arrow-out-up-right" class="ico"></i><span class="lbl-long">Use the Tool Online</span></a>
   </div>
 </nav>
 
@@ -52,15 +52,13 @@
   </aside>
 
   <article class="doc">
-    <h1>Eskima docs</h1>
-    <p class="lede">Eskima designs, audits and visualizes relational database schemas. It is a skill for AI coding agents, an online tool and a command line, and all three use the same rules.</p>
 
     <h2 id="start">Getting started</h2>
     <p>Pick the way that fits what you are doing:</p>
     <table>
       <tr><th>If you want to</th><th>Use</th></tr>
       <tr><td>Look at a schema and fix it yourself</td><td><a href="app/">The online tool</a>: upload a .sql file, nothing to install</td></tr>
-      <tr><td>Have your agent review the project and write the fixes</td><td><a href="#install">The skill</a> in Claude Code, then <code>/eskima-review</code></td></tr>
+      <tr><td>Have your agent review the project and write the fixes</td><td><a href="#install">The skill</a> in Claude Code, Codex, Cursor, Copilot, Gemini CLI or any agent that reads instruction files</td></tr>
       <tr><td>Block a build when a critical problem is added</td><td><a href="#cli">The command line</a>: it exits with code 1 on criticals</td></tr>
     </table>
     <p>Need a schema to try? Download one of the examples: <a href="examples/1-easy-blog.sql" download>easy blog</a> (4 tables, MySQL), <a href="examples/2-mvp-shop.sql" download>MVP shop</a> (8 tables, PostgreSQL) or <a href="examples/3-scalable-saas.sql" download>scalable SaaS</a> (49 tables, PostgreSQL).</p>
@@ -79,16 +77,31 @@
     <pre>Copy-Item -Recurse skills\eskima "$env:USERPROFILE\.claude\skills\eskima"
 Copy-Item commands\*.md "$env:USERPROFILE\.claude\commands\"</pre>
     <p class="muted">On macOS or Linux: <code>cp -r skills/eskima ~/.claude/skills/</code> and <code>cp commands/*.md ~/.claude/commands/</code>.</p>
+    <h3>Codex and other agents that support skills</h3>
+    <p>Eskima is a standard skill: a folder with a <code>SKILL.md</code>. Copy it into the agent's skills folder. For Codex:</p>
+    <pre>cp -r eskima/skills/eskima ~/.codex/skills/</pre>
+    <h3>Cursor, GitHub Copilot, Gemini CLI, Windsurf and any other agent</h3>
+    <p>Put the <code>eskima</code> folder in your project and add one line to the file your agent reads for project instructions: <code>AGENTS.md</code> (Codex, Cursor, Copilot, Windsurf and others), <code>GEMINI.md</code> (Gemini CLI) or <code>.github/copilot-instructions.md</code>.</p>
+    <pre>For database schema design or review, follow eskima/skills/eskima/SKILL.md.</pre>
+    <p>The agent then follows the same workflow. The slash commands are a Claude Code feature; in other agents ask in words, as shown below. The agent needs to be able to run Node.js for the automated pass.</p>
 
     <h2 id="commands">Agent commands</h2>
     <h3><code>/eskima-audit [file or folder] [--fix | --fix=rule,rule] [--dialect=postgres|mysql|sqlite]</code></h3>
-    <p>Checks the schema on its own, without reading the app. Claude finds the schema (SQL, Prisma, Laravel, Django, TypeORM, Rails or Sequelize migrations), converts it to SQL if needed, runs the rules, then reviews it against the standards for what the rules cannot see.</p>
-    <p>The report lists Critical, Warning and Suggestion findings, each marked "automatic fix" or "fix by hand", and ends with what is already good. Without <code>--fix</code>, Claude asks which fixes to apply before writing anything.</p>
+    <p>Checks the schema on its own, without reading the app. The agent finds the schema (SQL, Prisma, Laravel, Django, TypeORM, Rails or Sequelize migrations), converts it to SQL if needed, runs the rules, then reviews it against the standards for what the rules cannot see.</p>
+    <p>The report lists Critical, Warning and Suggestion findings, each marked "automatic fix" or "fix by hand", and ends with what is already good. Without <code>--fix</code>, the agent asks which fixes to apply before writing anything.</p>
     <h3><code>/eskima-review [file or folder] [focus]</code></h3>
-    <p>The full review. Claude reads the app first (README, models, routes, forms, jobs, reports) and writes a short brief: entities, relationships, lifecycles, access patterns, scale, tenancy. Then it checks the schema fits that brief, and names the code path that proves each problem, for example "the orders list filters by status and date, but there is no index for it".</p>
+    <p>The full review. The agent reads the app first (README, models, routes, forms, jobs, reports) and writes a short brief: entities, relationships, lifecycles, access patterns, scale, tenancy. Then it checks the schema fits that brief, and names the code path that proves each problem, for example "the orders list filters by status and date, but there is no index for it".</p>
+    <h3>In other agents</h3>
+    <table>
+      <tr><th>Claude Code</th><th>Any other agent, in words</th></tr>
+      <tr><td><code>/eskima-audit</code></td><td>"Audit my database schema with Eskima"</td></tr>
+      <tr><td><code>/eskima-audit db/schema.sql --fix</code></td><td>"Run an Eskima audit on db/schema.sql and apply the automatic fixes"</td></tr>
+      <tr><td><code>/eskima-review</code></td><td>"Review this app's database with Eskima"</td></tr>
+      <tr><td><code>/eskima-review orders</code></td><td>"Eskima review, focus on orders"</td></tr>
+    </table>
     <h3>Plain words</h3>
-    <p>"Design the database for this app" makes Claude read the project, write <code>schema.sql</code> plus migrations in your framework's style, and audit them before showing you.</p>
-    <div class="callout">Claude writes migration files for you to review. It never runs SQL against your database.</div>
+    <p>"Design the database for this app" makes the agent read the project, write <code>schema.sql</code> plus migrations in your framework's style, and audit them before showing you.</p>
+    <div class="callout">The agent writes migration files for you to review. It never runs SQL against your database.</div>
 
     <h2 id="tool">The online tool</h2>
     <p>Open <a href="app/">the tool</a>, drop a <code>.sql</code> or <code>.json</code> file (or paste the SQL) and press <b>Analyze schema</b>. <b>Clear</b> empties the box and forgets the loaded schema.</p>
@@ -149,7 +162,7 @@ node eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out
       <tr><td>MySQL / MariaDB</td><td>CREATE TABLE scripts and <code>mysqldump</code> output</td><td>Yes</td></tr>
       <tr><td>SQLite</td><td>CREATE TABLE scripts</td><td>Indexes and new columns (SQLite cannot change column types)</td></tr>
       <tr><td>SQL Server</td><td>Not yet: the agent converts it to PostgreSQL-style DDL first</td><td>No</td></tr>
-      <tr><td>Prisma, Laravel, Django, Rails, TypeORM, Sequelize</td><td>Through the agent, which converts them to SQL</td><td>As migrations in your framework</td></tr>
+      <tr><td>Prisma, Laravel, Django, Rails, TypeORM, Sequelize</td><td>Through your agent, which converts them to SQL</td><td>As migrations in your framework</td></tr>
     </table>
 
     <h2 id="json">Eskima JSON</h2>
@@ -184,7 +197,7 @@ node eskima.js schema.sql --fix=float-money,fk-not-indexed --dialect=mysql --out
   <div class="wrap">
     <span>Eskima · Database schemas that survive growth.</span>
     <span class="push"></span>
-    <a href="./">Home</a><a href="app/">Use the Tool Online</a><a href="eskima.zip" download>Download</a>
+    <a href="./">Home</a><a href="eskima.zip" download>Download</a>
   </div>
 </footer>
 

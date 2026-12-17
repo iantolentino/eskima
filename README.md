@@ -47,7 +47,7 @@ The `examples` folder has three schemas to upload, from small to large:
 
 ---
 
-## Use it as an AI agent in Claude Code
+## Use it with an AI agent
 
 ### Install
 
@@ -65,7 +65,20 @@ Copy-Item -Recurse skills\eskima "$env:USERPROFILE\.claude\skills\eskima"
 Copy-Item commands\*.md "$env:USERPROFILE\.claude\commands\"
 ```
 
-### Commands
+### Other agents (Codex, Cursor, Copilot, Gemini CLI, Windsurf)
+
+Eskima is a standard skill: a folder with a `SKILL.md`.
+
+- Agents with skills support (for example Codex): copy `skills/eskima` into the agent's skills folder, e.g. `~/.codex/skills/eskima`.
+- Any other agent: put the `eskima` folder in your project and add one line to `AGENTS.md`, `GEMINI.md` or `.github/copilot-instructions.md`:
+
+  ```
+  For database schema design or review, follow eskima/skills/eskima/SKILL.md.
+  ```
+
+Slash commands are a Claude Code feature. In other agents ask in words, for example "Audit my database schema with Eskima" or "Review this app's database with Eskima". The agent needs Node.js to run the automated pass.
+
+### Commands (Claude Code)
 
 | Type this | What Claude does |
 |---|---|

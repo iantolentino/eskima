@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eskima · database schema viewer and reviewer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script>
   // pre-paint: apply the saved appearance before anything draws, so there is no flash
   (() => {
@@ -24,6 +25,8 @@
   .wordmark { display: flex; align-items: center; gap: 10px; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.02em; }
   .wordmark .mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--tint); color: #fff; }
   .wordmark .mark svg { width: 17px; height: 17px; }
+  .wordmark .mark.logo { background: none; }
+  .wordmark .mark.logo svg { width: 28px; height: 28px; }
   .lead { max-width: 760px; margin: -6px 0 18px; color: var(--secondary); }
   .page-head .field { width: 220px; }
   .page-head select.field { width: auto; }
@@ -136,7 +139,7 @@
 <body>
 <div class="app" id="app">
   <aside class="sidebar" id="side">
-    <div class="sidebar-logo"><div class="wordmark"><span class="mark"><i data-lucide="database"></i></span>Eskima</div></div>
+    <div class="sidebar-logo"><div class="wordmark"><span class="mark logo"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e90ff"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#eg)"/><path d="M13.2 9H10v14h3.2M10 16h3.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="14.4" y="7.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/><rect x="14.4" y="14.4" width="6.4" height="3.2" rx="1.6" fill="#fff" opacity=".9"/><circle cx="23.6" cy="16" r="1.9" fill="#34d399"/><rect x="14.4" y="21.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/></svg></span>Eskima</div></div>
     <div id="nav"></div>
   </aside>
   <div class="stage">

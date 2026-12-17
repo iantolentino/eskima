@@ -10,11 +10,14 @@ const viewer = path.join(root, 'skills/eskima/viewer');
 fs.rmSync(out, { recursive: true, force: true });
 
 const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true });
-for (const f of ['index.html', 'docs.html', 'site.css', 'site.js', 'favicon.svg']) copy(`site/${f}`, f);
+for (const f of ['index.html', 'docs.html', 'site.css', 'site.js', 'bg.js', 'favicon.svg']) copy(`site/${f}`, f);
 copy('skills/eskima/viewer/tokens.css', 'tokens.css');
 for (const f of fs.readdirSync(viewer)) copy(`skills/eskima/viewer/${f}`, `app/${f}`);
 copy('examples', 'examples');
-fs.copyFileSync(path.join(root, 'site/favicon.svg'), path.join(out, 'app/favicon.svg'));
+// stamp asset links so browsers fetch fresh files after every deploy
+const stamp = Date.now().toString(36);
+for (const f of ['index.html', 'docs.html']) fs.writeFileSync(path.join(out, f), fs.readFileSync(path.join(out, f), 'utf8').replaceAll('?v=BUILD', '?v=' + stamp));
+
 
 // ---- eskima.zip: everything a user needs to install the skill, under an eskima/ folder
 const files = [];

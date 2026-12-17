@@ -7,16 +7,16 @@
 <meta name="description" content="Eskima is a skill for AI coding agents and a free online tool. It reads your app, designs or audits your database schema against standards for large systems, and turns the fixes you pick into migration SQL.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script>(() => { const p = localStorage.getItem('app.theme') || 'system'; document.documentElement.dataset.theme = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p; })();</script>
-<link rel="stylesheet" href="tokens.css">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="tokens.css?v=BUILD">
+<link rel="stylesheet" href="site.css?v=BUILD">
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
-<script src="app/eskima.js?v=1.2"></script>
+<script src="app/eskima.js?v=BUILD"></script>
 </head>
 <body id="top" class="at-hero">
 
 <nav class="nav" aria-label="Main">
   <div class="wrap">
-    <a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>Eskima</a>
+    <a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e90ff"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#eg)"/><path d="M13.2 9H10v14h3.2M10 16h3.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="14.4" y="7.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/><rect x="14.4" y="14.4" width="6.4" height="3.2" rx="1.6" fill="#fff" opacity=".9"/><circle cx="23.6" cy="16" r="1.9" fill="#34d399"/><rect x="14.4" y="21.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/></svg></span>Eskima</a>
     <div class="links">
       <a href="#how">How it works</a>
       <a href="#checks">What it checks</a>
@@ -33,6 +33,7 @@
 </nav>
 
 <header class="hero">
+  <canvas class="hero-bg" aria-hidden="true"></canvas>
   <div class="wrap">
     <div>
       <p class="eyebrow"><span class="dot"></span>Eskima 1.2 · a database skill for any AI agent</p>
@@ -157,14 +158,15 @@ CREATE TABLE orders (
 
 <footer>
   <div class="wrap">
-    <a class="brand" href="#top" style="font-size:15px"><span class="mark" style="width:22px;height:22px;border-radius:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/></svg></span>Eskima</a>
+    <a class="brand" href="#top" style="font-size:15px"><span class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e90ff"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#eg)"/><path d="M13.2 9H10v14h3.2M10 16h3.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="14.4" y="7.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/><rect x="14.4" y="14.4" width="6.4" height="3.2" rx="1.6" fill="#fff" opacity=".9"/><circle cx="23.6" cy="16" r="1.9" fill="#34d399"/><rect x="14.4" y="21.4" width="10.2" height="3.2" rx="1.6" fill="#fff"/></svg></span>Eskima</a>
     <span>Database schemas that survive growth.</span>
     <span class="push"></span>
     <a href="docs.html">Docs</a><a href="eskima.zip" download>Download</a>
   </div>
 </footer>
 
-<script src="site.js"></script>
+<script src="site.js?v=BUILD"></script>
+<script src="bg.js?v=BUILD"></script>
 <script>
   const { audit, parse, improve, dialectOf, RULES } = Eskima;
   const LABEL = { critical: 'Critical', warning: 'Warning', info: 'Suggestion' };

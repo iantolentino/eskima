@@ -32,7 +32,37 @@ document.addEventListener('click', e => {
 });
 // coming back with the browser's back button: hide the loader again
 addEventListener('pageshow', () => $('.loader').classList.remove('on', 'skeleton'));
-addEventListener('DOMContentLoaded', () => window.lucide?.createIcons());
+// Every container is drawn as a database table: a header with a snake_case table name, an icon and a row
+// count, then the body. Runs before the icons are drawn, so icons moved into headers get drawn too.
+const TABLE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 9v11"/></svg>';
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'table';
+const head = (name, icon, meta) => Object.assign(document.createElement('div'), { className: 'db-head',
+  innerHTML: `<span class="db-ico">${icon || TABLE_ICON}</span><code>${name}</code><span class="db-meta">${meta || ''}</span>` });
+function dbify() {
+  document.querySelectorAll('.card:not(.db)').forEach(c => {
+    const h = c.querySelector(':scope > h3'), label = c.classList.contains('stat') ? c.querySelector(':scope > span') : null, lvl = h?.querySelector('.lvl');
+    const rows = c.querySelectorAll('li').length, inSteps = c.closest('.steps');
+    const meta = lvl ? lvl.outerHTML : rows ? `${rows} rows` : inSteps ? 'step ' + String([...c.parentNode.children].indexOf(c) + 1).padStart(2, '0') : '';
+    const icon = h?.querySelector('i, svg')?.outerHTML;
+    const hd = head(c.dataset.table || (lvl ? slug(lvl.textContent) + '_rules' : slug((h || label)?.textContent || '')), icon, meta);
+    h?.remove(); label?.remove();
+    const body = Object.assign(document.createElement('div'), { className: 'db-body' });
+    if (c.dataset.bodyStyle) body.setAttribute('style', c.dataset.bodyStyle);
+    body.append(...c.childNodes);
+    c.append(hd, body);
+    c.classList.add('db');
+  });
+  // plain tables (commands, docs) get the same frame, named after their heading
+  document.querySelectorAll('.cmds, .doc table').forEach(t => {
+    if (t.parentNode.classList.contains('db-wrap')) return;
+    let prev = t.previousElementSibling;
+    while (prev && !/^H[23]$/.test(prev.tagName)) prev = prev.previousElementSibling;
+    const w = Object.assign(document.createElement('div'), { className: 'db db-wrap' });
+    t.before(w);
+    w.append(head(t.dataset.table || slug(prev?.textContent || 'table'), '', `${t.rows.length - 1} rows`), t);
+  });
+}
+addEventListener('DOMContentLoaded', () => { dbify(); window.lucide?.createIcons(); });
 
 // nav tool button: hidden while the hero's own buttons are visible
 const ctas = $('.hero .ctas');

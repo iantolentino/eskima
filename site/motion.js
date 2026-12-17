@@ -52,10 +52,10 @@ addEventListener('DOMContentLoaded', () => { // after site.js has turned <i data
     wave('.doc table tr, .doc pre, .callout', { y: 16 });
 
     // icons in the "See it" cards spin in when their card arrives
-    $$('#see .card h3 .lucide').forEach(ic => gsap.from(ic, { rotate: -120, scale: 0, duration: .8, ease: 'back.out(2)', scrollTrigger: { trigger: ic, start: 'top 90%', once: true } }));
+    $$('#see .card .db-ico .lucide').forEach(ic => gsap.from(ic, { rotate: -120, scale: 0, duration: .8, ease: 'back.out(2)', scrollTrigger: { trigger: ic, start: 'top 90%', once: true } }));
 
-    // step numbers: the dashed line after each number draws across
-    $$('.steps .card').forEach((c, i) => gsap.fromTo(c, { '--draw': 0 }, { '--draw': 1, duration: .9, delay: .3 + i * .12, ease: 'power2.inOut', scrollTrigger: { trigger: c, start: 'top 90%', once: true } }));
+    // link ports and headers: each table's header strip wipes in after the table arrives
+    $$('.db-head').forEach(h => gsap.from(h, { clipPath: 'inset(0 100% 0 0)', duration: .7, ease: 'power3.inOut', scrollTrigger: { trigger: h, start: 'top 90%', once: true } }));
 
     // the numbers count up (and 4 counts down to 0: the criticals Eskima fixed)
     $$('[data-count]').forEach(el => {

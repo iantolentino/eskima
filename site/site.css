@@ -110,9 +110,6 @@ h2 { max-width: 760px; margin: 0 0 14px; font-size: clamp(30px, 3.8vw, 42px); li
 
 /* steps */
 .steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.steps .card { position: relative; padding-top: 58px; }
-.steps .card::before { counter-increment: s; content: counter(s, decimal-leading-zero); position: absolute; top: 20px; left: 22px; color: var(--tint); font: 700 14px ui-monospace, Consolas, monospace; }
-.steps .card::after { content: ""; position: absolute; top: 28px; left: 56px; right: 22px; border-top: 1.5px dashed var(--separator); }
 @media (max-width: 900px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .steps { grid-template-columns: 1fr; } }
 
@@ -208,12 +205,45 @@ footer .mark { width: 22px; height: 22px; }
 /* ---------- motion (motion.js) ---------- */
 .pre-anim .hero .wrap { visibility: hidden; } /* hidden only until the entrance starts, at most 3 s */
 .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--tint), #6d5df5, #34d399); transform: scaleX(0); transform-origin: left; pointer-events: none; }
-.steps .card::after { transform: scaleX(var(--draw, 1)); transform-origin: left; }
 .card, .pane { transition: box-shadow .3s ease, transform .3s var(--ease-out); }
 @media (hover: hover) {
   .grid > .card:hover, .steps .card:hover, .pane:hover { box-shadow: var(--shadow-float); }
-  #see .card:hover h3 .lucide, .rules .card:hover .lvl { transform: scale(1.15); }
+  #see .card:hover .db-ico .lucide, .rules .card:hover .lvl { transform: scale(1.15); }
 }
-#see .card h3 .lucide, .rules .lvl { transition: transform .35s var(--ease-bounce); }
+#see .card .db-ico .lucide, .rules .lvl { transition: transform .35s var(--ease-bounce); }
 .lvl { display: inline-block; }
 .stat b span { display: inline; font-weight: inherit; }
+
+/* ---------- every container is a database table ---------- */
+.db { position: relative; padding: 0 !important; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-card), 0 0 0 1px var(--separator); }
+.db-head, .pane-head, .console-bar { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border-bottom: 1px solid var(--separator); border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 13%, var(--surface)), color-mix(in srgb, var(--tint) 5%, var(--surface))); }
+.db-head { font: 600 12.5px/1 ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--label); }
+.db-head code { overflow: hidden; padding: 0; background: none; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.db-ico { display: grid; flex: none; color: var(--tint); }
+.db-ico svg { width: 15px; height: 15px; }
+.db-meta { flex: none; margin-left: auto; color: var(--tertiary); font-weight: 500; font-size: 11.5px; }
+.db-body { padding: 16px 18px 18px; border-radius: 0 0 12px 12px;
+  background-image: repeating-linear-gradient(180deg, transparent 0 27px, color-mix(in srgb, var(--separator) 45%, transparent) 27px 28px); background-position: 0 10px; }
+/* the key column: a slim accent down the left of the body, like a primary key */
+.db-body { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--tint) 35%, transparent); }
+/* link ports on both sides of the header, like an ER diagram; they light up on hover */
+.db::before, .db::after, .pane::before, .pane::after, .console::before, .console::after { content: ""; position: absolute; top: 19px; width: 9px; height: 9px; border-radius: 50%; background: var(--surface); border: 2px solid color-mix(in srgb, var(--tint) 55%, transparent); transform: translateY(-50%); transition: border-color .25s, box-shadow .25s; z-index: 1; }
+.db::before, .pane::before, .console::before { left: -5px; }
+.db::after, .pane::after, .console::after { right: -5px; }
+.db:hover::before, .db:hover::after, .pane:hover::before, .pane:hover::after { border-color: var(--tint); box-shadow: 0 0 0 4px var(--tint-soft); }
+.pane, .console { position: relative; overflow: visible; border-radius: 12px; box-shadow: var(--shadow-card), 0 0 0 1px var(--separator); }
+.console { box-shadow: var(--shadow-float), 0 0 0 1px var(--separator); }
+.pane pre, .console textarea { border-radius: 0; }
+.pane .tally, .findings { border-radius: 0 0 12px 12px; }
+.pane-head, .console-bar { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
+/* tables inside a db container: header row reads like column names */
+.db-wrap > table { box-shadow: none !important; border-radius: 0 0 12px 12px; background: none; }
+.cmds tr:first-child td, .doc .db-wrap th { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; letter-spacing: .02em; text-transform: lowercase; }
+.doc .db-wrap { margin: 14px 0; }
+.doc .db-wrap table { margin: 0; }
+.doc .db-wrap th, .doc .db-wrap td { padding-left: 14px; }
+/* steps: the number now lives in the header */
+.steps .card { padding-top: 0; }
+.stat .db-body b { margin-top: 2px; }
+.rules .db-body > p { min-height: 44px; }

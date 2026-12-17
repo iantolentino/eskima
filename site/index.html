@@ -72,10 +72,10 @@ CREATE TABLE orders (
   <div class="wrap">
     <h2>Fixed rules. Same answer every time.</h2>
     <div class="grid g4">
-      <div class="card stat"><b data-count="19">19</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
-      <div class="card stat"><b data-count="3">3</b><span>Levels</span><p>Critical, warning, suggestion. Decided by what breaks if nobody fixes it.</p></div>
-      <div class="card stat"><b>4<small> → </small><span data-count="0" data-from="4">0</span></b><span>Criticals</span><p>On the 8-table shop example, after applying the automatic fixes once.</p></div>
-      <div class="card stat"><b><span data-count="0.1" data-dec="1">0.1</span><small>s</small></b><span>For 3,000 tables</span><p>Built for big systems: checks are instant, the tree and diagram load lazily.</p></div>
+      <div class="card stat" data-table="rules"><b data-count="19">19</b><span>Rules</span><p>From missing keys to money stored as floats. Each one says why it matters.</p></div>
+      <div class="card stat" data-table="levels"><b data-count="3">3</b><span>Levels</span><p>Critical, warning, suggestion. Decided by what breaks if nobody fixes it.</p></div>
+      <div class="card stat" data-table="criticals_fixed"><b>4<small> → </small><span data-count="0" data-from="4">0</span></b><span>Criticals</span><p>On the 8-table shop example, after applying the automatic fixes once.</p></div>
+      <div class="card stat" data-table="scale_3000_tables"><b><span data-count="0.1" data-dec="1">0.1</span><small>s</small></b><span>For 3,000 tables</span><p>Built for big systems: checks are instant, the tree and diagram load lazily.</p></div>
     </div>
     <p class="note">Automatic fixes cover the mechanical rules. Decisions such as delete behaviour or splitting a list into its own table stay with you or your agent.</p>
   </div>
@@ -127,7 +127,7 @@ CREATE TABLE orders (
 <section id="commands">
   <div class="wrap">
     <h2>Works with the agent you already use.</h2>
-    <table class="cmds"><tbody>
+    <table class="cmds" data-table="agent_commands"><tbody>
       <tr><td><b>Claude Code</b></td><td><b>Codex, Cursor, Copilot, Gemini CLI, Windsurf and others</b></td><td><b>What it does</b></td></tr>
       <tr><td><code>/eskima-audit</code></td><td><code>Audit my database schema with Eskima</code></td><td>Finds the schema (SQL dumps, Prisma, Laravel, Django and other migrations), reports Critical, Warning and Suggestion, then asks which fixes to apply.</td></tr>
       <tr><td><code>/eskima-audit db/schema.sql --fix</code></td><td><code>Run an Eskima audit on db/schema.sql and apply the automatic fixes</code></td><td>Checks that file and applies every automatic fix straight away.</td></tr>
@@ -141,7 +141,7 @@ CREATE TABLE orders (
 <section id="install" class="install">
   <div class="wrap">
     <h2>Download once. Then ask your agent.</h2>
-    <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-bottom:14px">
+    <div class="card" data-table="get_the_skill" data-body-style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px" style="margin-bottom:14px">
       <p style="flex:1;min-width:240px"><b style="color:var(--label)">1. Get the skill.</b> Unzip it and you get an <code>eskima</code> folder with the instructions (<code>SKILL.md</code>), the standards, the rules engine and the commands.</p>
       <a class="btn primary" href="eskima.zip" download><i data-lucide="download" class="ico"></i>Download eskima.zip</a>
     </div>

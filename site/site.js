@@ -135,3 +135,29 @@ addEventListener('DOMContentLoaded', () => {
   new ResizeObserver(queue).observe(document.body);
   draw();
 });
+
+// Cursor: a dot plus a ring like the connector ports. Mouse and trackpad only; the ring follows a little
+// behind, grows over things you can click, and hides in text boxes (they keep the normal text cursor).
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) addEventListener('DOMContentLoaded', () => {
+  const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ring = Object.assign(document.createElement('div'), { className: 'cursor-ring' }), dot = Object.assign(document.createElement('div'), { className: 'cursor-dot' });
+  document.body.append(ring, dot);
+  root.classList.add('custom-cursor');
+  let mx = 0, my = 0, rx = 0, ry = 0, raf = 0;
+  const place = (el, x, y) => (el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`);
+  const follow = () => { // runs only while the ring is catching up, then stops
+    rx += (mx - rx) * .25; ry += (my - ry) * .25; place(ring, rx, ry);
+    raf = Math.abs(mx - rx) + Math.abs(my - ry) > .4 ? requestAnimationFrame(follow) : 0;
+  };
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    mx = e.clientX; my = e.clientY;
+    if (!root.classList.contains('cursor-on')) { rx = mx; ry = my; root.classList.add('cursor-on'); }
+    place(dot, mx, my);
+    const typing = !!e.target.closest?.('textarea, input, select, [contenteditable]');
+    ring.classList.toggle('hot', !typing && !!e.target.closest?.('a, button, .btn, [role=button], summary, label, [data-act]'));
+    ring.classList.toggle('typing', typing); dot.classList.toggle('typing', typing);
+    if (still) place(ring, (rx = mx), (ry = my)); else if (!raf) raf = requestAnimationFrame(follow);
+  }, { passive: true });
+  document.addEventListener('mouseout', e => { if (!e.relatedTarget) root.classList.remove('cursor-on'); }); // left the window
+});

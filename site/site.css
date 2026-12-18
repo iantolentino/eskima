@@ -275,3 +275,14 @@ footer { background: color-mix(in srgb, var(--bg) 85%, transparent); }
 .btn:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 45%, transparent); }
 .btn.primary { box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent); }
 .btn:active, .icon-btn:active, .to-top:active { transform: none; }
+
+/* cursor: a dot and a ring like the connector ports (site.js) */
+.cursor-on, .cursor-on * { cursor: none; }
+.cursor-on textarea, .cursor-on input, .cursor-on select, .cursor-on [contenteditable] { cursor: text; }
+.cursor-ring, .cursor-dot { position: fixed; top: 0; left: 0; z-index: 1000; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.cursor-on .cursor-ring, .cursor-on .cursor-dot { opacity: 1; }
+.cursor-dot { width: 8px; height: 8px; background: var(--tint); }
+.cursor-ring { width: 30px; height: 30px; border: 2px solid color-mix(in srgb, var(--tint) 70%, transparent);
+  transition: opacity .2s, width .2s, height .2s, background-color .2s, border-color .2s; }
+.cursor-ring.hot { width: 46px; height: 46px; border-color: var(--tint); background: color-mix(in srgb, var(--tint) 16%, transparent); }
+.cursor-on .cursor-ring.typing, .cursor-on .cursor-dot.typing { opacity: 0; }

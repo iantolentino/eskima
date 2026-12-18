@@ -141,4 +141,21 @@ const um = parse(pgu), uf = audit(um, 'postgres');
 assert(find(uf, 'uuid-as-text', 'id').auto && !find(uf, 'soft-delete-unique'));
 assert(improve(pgu, um, uf, [find(uf, 'uuid-as-text', 'id').id], 'postgres').migration.includes('TYPE UUID USING id::uuid'));
 
+// order: parents first; a cycle is listed last with the link to defer
+const ord = require('./skills/eskima/viewer/eskima.js').order;
+const om = parse(`CREATE TABLE items (id INT PRIMARY KEY, order_id INT REFERENCES orders(id));
+CREATE TABLE orders (id INT PRIMARY KEY, customer_id INT REFERENCES customers(id), parent_id INT REFERENCES orders(id));
+CREATE TABLE customers (id INT PRIMARY KEY, best_order_id INT REFERENCES vip(id));
+CREATE TABLE vip (id INT PRIMARY KEY, customer_id INT REFERENCES customers(id));`);
+const oo = ord(om);
+const before = (a, b) => oo.order.indexOf(a) < oo.order.indexOf(b);
+assert(oo.order.length === 4 && before('customers', 'vip') && before('customers', 'orders') && before('orders', 'items'), oo.order.join());
+assert.deepStrictEqual(oo.cycles, [{ table: 'customers', cols: ['best_order_id'], ref: 'vip' }]); // only the link inside the cycle is deferred
+const simple = ord(m); // the first schema: users -> orders -> order_items
+assert(simple.order.indexOf('users') < simple.order.indexOf('public.orders') && simple.order.indexOf('public.orders') < simple.order.indexOf('order_items') && !simple.cycles.length, simple.order);
+
+// mermaid: entities, keys and one-to-many links
+const mm2 = require('./skills/eskima/viewer/eskima.js').mermaid(m);
+assert(mm2.startsWith('erDiagram') && mm2.includes('public_orders {') && /bigint id PK/i.test(mm2) && mm2.includes('users ||--o{ public_orders : "user_id"'), mm2);
+
 console.log('ok', f.length, 'findings,', r.steps.length, 'fixes applied,', r.after.length, 'findings left');

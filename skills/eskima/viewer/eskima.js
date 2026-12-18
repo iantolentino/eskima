@@ -449,7 +449,46 @@
     return { dialect, migration, schema, steps, after };
   }
 
-  const api = { parse, audit, improve, dialectOf, RULES };
+  // ---------- order: tables parents-first, for seeding data and creating tables ----------
+  // Kahn's algorithm over foreign keys; self-links are fine (insert the parent row first). When only cycles
+  // are left, the first table that really is in a cycle has its links deferred (load them empty, fill in
+  // later), and ordering carries on, so tables that merely depend on a cycle still get a proper place.
+  function order({ tables }) {
+    const deps = new Map(tables.map(t => [t.name, new Set(t.fks.filter(f => !f.missing && f.ref !== t.name).map(f => f.ref))]));
+    const out = [], done = new Set(), cycles = [];
+    const reaches = (from, to, seen = new Set()) => [...deps.get(from)].some(d => !done.has(d) && (d === to || (!seen.has(d) && (seen.add(d), reaches(d, to, seen)))));
+    while (out.length < tables.length) {
+      const next = tables.find(t => !done.has(t.name) && [...deps.get(t.name)].every(d => done.has(d)));
+      if (next) { out.push(next.name); done.add(next.name); continue; }
+      const t = tables.find(t => !done.has(t.name) && reaches(t.name, t.name));
+      for (const f of t.fks) if (!done.has(f.ref) && f.ref !== t.name) cycles.push({ table: t.name, cols: f.cols, ref: f.ref });
+      out.push(t.name); done.add(t.name);
+    }
+    return { order: out, cycles };
+  }
+
+  // ---------- mermaid: an ER diagram GitHub, GitLab and most docs tools render ----------
+  function mermaid({ tables }) {
+    const id = n => n.replace(/[^\w-]/g, '_'), word = t => (base(t) || 'text').replace(/[^\w]/g, '_');
+    const lines = ['erDiagram'];
+    for (const t of tables) {
+      const fk = new Set(t.fks.flatMap(f => f.cols.map(c => c.toLowerCase())));
+      const uq = new Set(t.indexes.filter(i => i.unique && i.cols.length === 1).map(i => i.cols[0].toLowerCase()));
+      lines.push(`  ${id(t.name)} {`);
+      for (const c of t.columns) {
+        const k = [c.pk && 'PK', fk.has(c.name.toLowerCase()) && 'FK', !c.pk && uq.has(c.name.toLowerCase()) && 'UK'].filter(Boolean).join(', ');
+        lines.push(`    ${word(c.type)} ${id(c.name)}${k ? ' ' + k : ''}${c.nullable && !c.pk ? ' "optional"' : ''}`);
+      }
+      lines.push('  }');
+    }
+    for (const t of tables) for (const f of t.fks) if (!f.missing) {
+      const optional = f.cols.some(n => colOf(t, n)?.nullable);
+      lines.push(`  ${id(f.ref)} ${optional ? '|o' : '||'}--o{ ${id(t.name)} : "${f.cols.join(', ')}"`);
+    }
+    return lines.join('\n');
+  }
+
+  const api = { parse, audit, improve, dialectOf, order, mermaid, RULES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.Eskima = api;
 
@@ -460,11 +499,20 @@
     if (!file) {
       console.error(`usage: node eskima.js <schema.sql|schema.json> [--json]
        node eskima.js <schema.sql> --fix[=all|rule,rule|id,id] [--dialect=postgres|mysql] [--out=dir]
-  --fix writes <name>.migration.sql and <name>.improved.sql with the selected automatic fixes.`);
+  --fix writes <name>.migration.sql and <name>.improved.sql with the selected automatic fixes.
+       node eskima.js <schema.sql> --order     tables parents-first (seed and create order), and links to defer in cycles
+       node eskima.js <schema.sql> --mermaid   ER diagram in Mermaid, for README files and docs`);
       process.exit(2);
     }
     const text = fs.readFileSync(file, 'utf8'), model = parse(text), findings = audit(model, opt('dialect') || dialectOf(text));
     const n = (fs_, l) => fs_.filter(f => f.level === l).length;
+    if (opt('mermaid')) { console.log(mermaid(model)); process.exit(0); }
+    if (opt('order')) {
+      const o = order(model);
+      o.order.forEach((t, i) => console.log(`${String(i + 1).padStart(3)}. ${t}`));
+      if (o.cycles.length) console.log(`\nThese links form a cycle: insert the rows with them empty, then fill them in, or add the foreign key after loading:\n${o.cycles.map(c => `  ${c.table}.${c.cols.join(', ')} -> ${c.ref}`).join('\n')}`);
+      process.exit(0);
+    }
     const fix = opt('fix');
     if (fix) {
       const want = fix === true || fix === 'all' ? null : new Set(String(fix).split(','));

@@ -1,6 +1,6 @@
 {
   "name": "eskima",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Design, audit and visualize database schemas: understands your app first, checks the schema against standards for large systems, and turns chosen fixes into SQL.",
   "keywords": [
     "database",

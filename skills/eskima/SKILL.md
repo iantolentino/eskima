@@ -10,12 +10,12 @@ Eskima has three parts, all in this skill folder:
 | Path | What it is |
 |---|---|
 | `references/standards.md` | The rulebook. Every design and review decision follows it. Read it before step 2. |
-| `viewer/eskima.js` | Parser, automated auditor, rule catalog (`RULES`) and fixer (`improve`). CLI: `node viewer/eskima.js <schema.sql\|.json> [--json]` audits (exit 1 on critical findings); add `--fix[=all\|rule,rule] [--dialect=postgres\|mysql\|sqlite] [--out=dir]` to write `<name>.migration.sql` and `<name>.improved.sql`. |
+| `viewer/eskima.js` | `--order` lists tables parents-first (seed/create order) with links to defer in cycles; `--mermaid` prints an ER diagram. Parser, automated auditor, rule catalog (`RULES`) and fixer (`improve`). CLI: `node viewer/eskima.js <schema.sql\|.json> [--json]` audits (exit 1 on critical findings); add `--fix[=all\|rule,rule] [--dialect=postgres\|mysql\|sqlite] [--out=dir]` to write `<name>.migration.sql` and `<name>.improved.sql`. |
 | `viewer/index.html` | Viewer site: upload, overview, diagram (detailed or simple flowchart), tree, spreadsheet, issues, improved schema, raw schema, how it works. Built on the web-app-design system (`tokens.css`, `components.css`). Opens straight from disk; drag a schema onto it. |
 
 Paths below are relative to this skill's folder. Always run the CLI with the absolute path to it.
 
-Slash commands (Claude Code plugin): `/eskima-audit` checks a schema on its own and offers fixes; `/eskima-review` reads the app first and reviews the schema against it; `/eskima-optimize` reads the app's queries and makes them faster (standards section 13). All follow the workflow below. Other agents (Codex, Cursor, Copilot, Gemini CLI) run the same workflow when asked in words, for example "audit my schema with Eskima".
+Slash commands (Claude Code plugin): `/eskima-audit` checks a schema on its own and offers fixes; `/eskima-review` reads the app first and reviews the schema against it; `/eskima-optimize` reads the app's queries and makes them faster (standards section 13). `/eskima-design` designs a new schema from the app or a description; `/eskima-migrate` plans a safe change to a live database (standards section 10); `/eskima-seed` writes realistic test data in insert order; `/eskima-docs` writes an ER diagram and data dictionary. All follow the workflow below. Other agents (Codex, Cursor, Copilot, Gemini CLI) run the same workflow when asked in words, for example "audit my schema with Eskima".
 
 ## Workflow
 

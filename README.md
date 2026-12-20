@@ -6,7 +6,7 @@ Eskima checks a database schema for the problems that cause lost data, wrong tot
 
 You can use it in two ways:
 
-| | Website | AI agent (Claude Code) |
+| | Website | AI agent (Claude Code) | 
 |---|---|---|
 | For | Looking at a schema and fixing it yourself | Letting Claude review your project and write the fixes |
 | How | Open a page, upload a `.sql` file | Type `/eskima-audit`, `/eskima-review` or `/eskima-optimize` |
